@@ -1,6 +1,7 @@
 import { Separator, Toolbar, ToolbarButton } from '@zylem/ui/components';
 import Box from 'lucide-solid/icons/box';
 import FolderOpen from 'lucide-solid/icons/folder-open';
+import Layers from 'lucide-solid/icons/layers';
 import MapIcon from 'lucide-solid/icons/map';
 import Paintbrush from 'lucide-solid/icons/paintbrush';
 import PanelsTopLeft from 'lucide-solid/icons/panels-top-left';
@@ -23,6 +24,7 @@ import { SelectButton } from './SelectButton';
 import { toolbarModeFor } from './toolbar-mode';
 
 const MODE_ICONS = {
+	'stage-editor': Layers,
 	'level-builder-mesh': Box,
 	'level-builder-navigation': MapIcon,
 	'level-builder-decoration': Paintbrush,

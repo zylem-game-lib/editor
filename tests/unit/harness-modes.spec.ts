@@ -172,6 +172,7 @@ describe('harness modes', () => {
 				'select',
 				'camera',
 				'panel',
+				'stage-editor',
 				...LEVEL_MODES,
 				'hud-view',
 				'entity-editor',
@@ -312,12 +313,13 @@ describe('applyHarnessMode', () => {
 		expect(toolMessages).toEqual(['none']);
 	});
 
-	it('releases a tool the next mode has no button for to no tool', () => {
+	it('returns to Stage Editor from the common toolbar and releases the level brush', () => {
 		applyHarnessMode('level-builder-mesh');
 		setDebugTool('brush');
 		toolMessages = [];
 
-		applyHarnessMode('stage-editor');
+		selectAuthoringMode('stage-editor');
+		expect(harnessModeState.id).toBe('stage-editor');
 		expect(levelState.active).toBe(false);
 		expect(getDebugTool()).toBe('none');
 		expect(toolMessages).toEqual(['none']);

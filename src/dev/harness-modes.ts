@@ -33,6 +33,7 @@ import { resetLevelTools, selectTool } from '../components/toolbar/toolbar-actio
 import { setViewPreset, type ViewPreset, viewState } from '../components/toolbar/view-state';
 
 export const AUTHORING_MODES = [
+	'stage-editor',
 	'level-builder-mesh',
 	'level-builder-navigation',
 	'level-builder-decoration',
@@ -40,7 +41,7 @@ export const AUTHORING_MODES = [
 	'entity-editor',
 ] as const;
 export type AuthoringModeId = (typeof AUTHORING_MODES)[number];
-export type HarnessModeId = 'game-preview' | 'stage-editor' | AuthoringModeId;
+export type HarnessModeId = 'game-preview' | AuthoringModeId;
 
 export const LEVEL_MODE_BY_LAYER = {
 	solid: 'level-builder-mesh',

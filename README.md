@@ -39,8 +39,9 @@ transform exports in `src/index.ts`.
 ## Editor toolbars
 
 The **common toolbar** floats over the scene. Drag its grip to move it. It holds
-Save and Load, followed by Debug, Select, Camera, and Panel. The five mode
-buttons stay in place when the side panel closes or the mode changes.
+Save and Load, followed by Debug, Select, Camera, and Panel. The mode buttons
+stay in place when the side panel closes or the mode changes. Choose **Stage
+Editor** at the start of that group to return to the default editing tools.
 
 The **options toolbar** stays in the top dock. Snap to grid and Show grid come
 first, followed by Move, Rotate, Scale, the current mode's editing tools, and
@@ -48,6 +49,7 @@ Undo and Redo. The mode button and its options share a color.
 
 | Mode | Color | Mode tools include |
 | --- | --- | --- |
+| Stage Editor | Primary blue | Add or delete an object, play or pause |
 | Level Mesh | White | Add a brush, clip, edit vertices, edges, and faces |
 | Map Navigation | Brown | Place a spawn or trigger, bake a navmesh, add a traversal link |
 | Decoration | Gold | Add a doodad, paint with the UV brush |

@@ -171,7 +171,7 @@ export const addPaletteCSS = `
 }
 
 /* A pressed rim stays distinguishable even on the white mesh tools. */
-.zylem-common-toolbar .zylem-mode-button[aria-pressed="true"],
+.zylem-common-toolbar .zylem-mode-button:not(.zylem-mode-primary)[aria-pressed="true"],
 .zylem-options-toolbar:not(.zylem-mode-primary, .zylem-mode-black) .zylem-toolbar-btn:is([data-on], [data-selected], [data-danger]) {
 	color: var(--zylem-toolbar-button-text);
 	border-color: var(--zylem-mode-light);
