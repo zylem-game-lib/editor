@@ -1,8 +1,8 @@
 /**
  * Modes for the dev harness and the creator toolbox.
  *
- * The gear outside the editor, and the creator's Modes tiles, pick one.
- * Applying it chooses which toolbar buttons are visible and whether the editor
+ * The common toolbar, the harness gear, and Creator's mode tiles pick one.
+ * Applying it chooses the tools in the options dock and whether the editor
  * keeps the keyboard. The first mode also sets the camera and the debug flag;
  * a later mode leaves those, unless the caller asks to reset the view. Tools
  * that do not exist yet are slots: they render with a label and do nothing.
@@ -16,6 +16,7 @@ import { setDebugStore } from '../components/editor-store';
 import { debugState, setDebugTool } from '../components/entities/entities-state';
 import {
 	levelState,
+	levelStore,
 	setActiveLayer,
 	setLevelEditorActive,
 	setLevelPlacement,
@@ -23,21 +24,40 @@ import {
 	setLevelShown,
 } from '../components/level/level-state';
 import { resetNavigationTool } from '../components/navigation/navigation-state';
-import type { ContextAction } from '../components/toolbar/context-actions';
-import { resetLevelTools } from '../components/toolbar/toolbar-actions';
+import {
+	type ModeTool,
+	optionsToolbarActions,
+	type SharedOption,
+} from '../components/toolbar/context-actions';
+import { resetLevelTools, selectTool } from '../components/toolbar/toolbar-actions';
 import { setViewPreset, type ViewPreset, viewState } from '../components/toolbar/view-state';
 
-export type HarnessModeId =
-	| 'game-preview'
-	| 'stage-editor'
-	| 'level-builder-mesh'
-	| 'level-builder-navigation'
-	| 'level-builder-decoration'
-	| 'hud-view'
-	| 'entity-editor';
+export const AUTHORING_MODES = [
+	'level-builder-mesh',
+	'level-builder-navigation',
+	'level-builder-decoration',
+	'hud-view',
+	'entity-editor',
+] as const;
+export type AuthoringModeId = (typeof AUTHORING_MODES)[number];
+export type HarnessModeId = 'game-preview' | 'stage-editor' | AuthoringModeId;
 
-/** Buttons that already live on the main toolbar group. */
-export type HarnessMainAction = 'select' | 'build' | 'camera' | 'debug' | 'play';
+export const LEVEL_MODE_BY_LAYER = {
+	solid: 'level-builder-mesh',
+	entity: 'level-builder-navigation',
+	doodad: 'level-builder-decoration',
+} as const satisfies Record<LevelLayerId, AuthoringModeId>;
+
+export const COMMON_ACTIONS = [
+	'save',
+	'load',
+	'debug',
+	'select',
+	'camera',
+	'panel',
+	...AUTHORING_MODES,
+] as const;
+export type HarnessMainAction = (typeof COMMON_ACTIONS)[number];
 
 /**
  * Mode tools named apart from the shared context actions. The toolbar wires
@@ -55,13 +75,13 @@ export type HarnessSlotId =
 	| 'geometry'
 	| 'collision';
 
-export type HarnessContextAction = ContextAction | HarnessSlotId;
+export type HarnessContextAction = SharedOption | ModeTool | HarnessSlotId;
 
 export interface HarnessModeProfile {
 	id: HarnessModeId;
 	label: string;
 	camera: ViewPreset;
-	/** Show the camera-view buttons through the live camera layer, as the toolbar does today. */
+	/** Initial camera layer preference for hosts. All modes expose the camera menu. */
 	cameraLayer: boolean;
 	debug: boolean;
 	level: boolean;
@@ -69,14 +89,10 @@ export interface HarnessModeProfile {
 	captureKeys: boolean;
 	/** Document layer a level-builder mode edits. Null for every other mode. */
 	layer: LevelLayerId | null;
-	/**
-	 * Main-row buttons. `null` keeps today's row (select, build, camera, debug, play).
-	 */
-	main: HarnessMainAction[] | null;
-	/**
-	 * Context-row buttons. `null` keeps today's layer row (gizmos, views, level tools).
-	 */
-	context: HarnessContextAction[] | null;
+	/** Actions on the floating common toolbar, in display order. */
+	main: readonly HarnessMainAction[];
+	/** Actions on the top options toolbar, in display order. */
+	context: HarnessContextAction[];
 }
 
 export const HARNESS_MODES: readonly HarnessModeProfile[] = [
@@ -89,8 +105,8 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		level: false,
 		captureKeys: false,
 		layer: null,
-		main: ['play', 'debug'],
-		context: [],
+		main: COMMON_ACTIONS,
+		context: optionsToolbarActions(['play']),
 	},
 	{
 		id: 'stage-editor',
@@ -101,50 +117,48 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		level: false,
 		captureKeys: true,
 		layer: null,
-		main: ['debug', 'select', 'camera', 'play'],
-		context: ['translate', 'rotate', 'scale', 'snap', 'add-object', 'delete', 'undo', 'redo'],
+		main: COMMON_ACTIONS,
+		context: optionsToolbarActions(['add-object', 'delete', 'play']),
 	},
 	levelBuilderMode('level-builder-mesh', 'Level Mesh', 'solid', [
 		'draw-brush',
+		'terrain-plane',
+		'delete',
 		'clip-brush',
 		'vertex-brush',
 		'edge-brush',
 		'face-brush',
 		'shear-brush',
 		'subdivide-brush',
-		'translate',
-		'rotate',
-		'scale',
 		'duplicate-selection',
-		'delete',
 	]),
 	levelBuilderMode('level-builder-navigation', 'Map Navigation', 'entity', [
-		'navmesh',
 		'add-spawn',
 		'add-trigger',
+		'delete',
+		'navmesh',
+		'terrain-tag',
 		'directional-vector',
 		'obstacle-brush',
-		'delete',
 	]),
-	levelBuilderMode('level-builder-decoration', 'Decorations', 'doodad', [
+	levelBuilderMode('level-builder-decoration', 'Decoration', 'doodad', [
+		'add-doodad',
+		'delete',
 		'uv-brush',
 		'decal',
 		'splat',
-		'translate',
-		'rotate',
-		'scale',
 	]),
 	{
 		id: 'hud-view',
-		label: 'HUD View',
+		label: 'HUD Creator',
 		camera: 'game',
 		cameraLayer: false,
 		debug: false,
 		level: false,
 		captureKeys: false,
 		layer: null,
-		main: ['select', 'camera'],
-		context: ['place-hud', 'bind-variable'],
+		main: COMMON_ACTIONS,
+		context: optionsToolbarActions(['place-hud', 'delete', 'bind-variable']),
 	},
 	{
 		id: 'entity-editor',
@@ -155,17 +169,17 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		level: false,
 		captureKeys: true,
 		layer: null,
-		main: ['select', 'camera'],
-		context: ['translate', 'rotate', 'scale', 'geometry', 'collision'],
+		main: COMMON_ACTIONS,
+		context: optionsToolbarActions(['add-object', 'delete', 'geometry', 'collision']),
 	},
 ];
 
-/** Level builders share one profile. The tools between grid and undo differ. */
+/** The three level modes edit different layers of the same document. */
 function levelBuilderMode(
 	id: HarnessModeId,
 	label: string,
 	layer: LevelLayerId,
-	tools: HarnessContextAction[]
+	tools: (ModeTool | HarnessSlotId)[]
 ): HarnessModeProfile {
 	return {
 		id,
@@ -176,8 +190,8 @@ function levelBuilderMode(
 		level: true,
 		captureKeys: true,
 		layer,
-		main: ['debug', 'select', 'camera'],
-		context: ['snap', 'grid', ...tools, 'undo', 'redo'],
+		main: COMMON_ACTIONS,
+		context: optionsToolbarActions(tools),
 	};
 }
 
@@ -216,6 +230,39 @@ export const harnessModeState = proxy<{
 
 /** Solid-reactive view of {@link harnessModeState}. */
 export const harnessModeStore = mirrorProxy(harnessModeState);
+
+/** Embeds can enter level editing before a host has chosen a mode. */
+export function currentToolbarMode(): HarnessModeId {
+	return (
+		harnessModeStore.id ??
+		(levelStore.active ? LEVEL_MODE_BY_LAYER[levelStore.activeLayer] : 'stage-editor')
+	);
+}
+
+/** Clicking an already selected mode leaves its current tool and selection in place. */
+export function selectAuthoringMode(id: AuthoringModeId): void {
+	if (harnessModeState.id !== id) applyHarnessMode(id);
+}
+
+/** The Build shortcut enters the last level layer or returns to Stage Editor. */
+export function toggleLevelEditor(): void {
+	if (levelState.active) {
+		const tool = debugState.tool;
+		applyHarnessMode('stage-editor');
+		if (
+			tool === 'add' ||
+			tool === 'brush' ||
+			tool === 'clip' ||
+			tool === 'shear' ||
+			tool === 'paint' ||
+			tool.startsWith('terrain-')
+		) {
+			selectTool('select');
+		}
+	} else {
+		applyHarnessMode(LEVEL_MODE_BY_LAYER[levelState.activeLayer]);
+	}
+}
 
 /** Whether the editor should keep keyboard shortcuts. Unset mode keeps them. */
 export function harnessCapturesKeys(): boolean {
@@ -282,7 +329,7 @@ export function applyHarnessMode(id: HarnessModeId, options?: HarnessModeApplyOp
 
 	if (!options?.keepTool) {
 		if (profile.level) resetLevelTools();
-		else releaseArmedToolOutside(profile.context);
+		else releaseArmedToolOutside(id === 'game-preview' ? [] : profile.context);
 	}
 	if (profile.level && profile.layer) {
 		if (levelState.active) setActiveLayer(profile.layer);
@@ -312,6 +359,12 @@ function armedContextAction(): HarnessContextAction | null {
 	switch (tool) {
 		case 'brush':
 			return 'draw-brush';
+		case 'terrain-plane':
+		case 'terrain-raise':
+		case 'terrain-lower':
+			return 'terrain-plane';
+		case 'terrain-tag':
+			return 'terrain-tag';
 		case 'clip':
 			return 'clip-brush';
 		case 'shear':
@@ -336,8 +389,7 @@ function armedContextAction(): HarnessContextAction | null {
 }
 
 /** Return to no tool when the armed tool is absent from the mode being applied. */
-function releaseArmedToolOutside(context: readonly HarnessContextAction[] | null): void {
-	if (!context) return;
+function releaseArmedToolOutside(context: readonly HarnessContextAction[]): void {
 	const armed = armedContextAction();
 	if (!armed || context.includes(armed)) return;
 	setDebugTool('none');

@@ -1,5 +1,4 @@
 import { LayerProvider } from '@zylem/ui/components';
-import PanelTop from 'lucide-solid/icons/panel-top';
 import {
 	type Component,
 	createEffect,
@@ -15,6 +14,7 @@ import { harnessModeStore } from '../dev/harness-modes';
 import {
 	allowedDockSides,
 	applyDefaultDocks,
+	COMMON_TOOLBAR_ID,
 	computeDockLayout,
 	type DockPanelId,
 	type DockSide,
@@ -22,14 +22,14 @@ import {
 	detachPanel,
 	dockPanelToSide,
 	type EditorDockDefaults,
+	EditorProvider,
 	findDockedSide,
 	isPanelDetached,
 	MAIN_PANEL_ID,
-	seedToolbarDock,
+	setCommonToolbarPosition,
 	setMainCollapsed,
 	setPanelPosition,
 	setPanelSize,
-	setToolbarCollapsed,
 	TOOLBAR_PANEL_ID,
 	TOOLBAR_STRIP_THICKNESS,
 	undockPanelFromSides,
@@ -42,7 +42,8 @@ import { Menu } from './editor-panel/Menu';
 import { PanelSettingsDialog } from './editor-panel/PanelSettingsDialog';
 import { currentPanelVisibility, isPanelVisible } from './editor-panel/panel-visibility';
 import { levelStore } from './level/level-state';
-import { Toolbar } from './toolbar/Toolbar';
+import { CommonToolbar } from './toolbar/CommonToolbar';
+import { OptionsToolbar } from './toolbar/OptionsToolbar';
 
 // Panel dimensions
 const PANEL_WIDTH = 460;
@@ -57,11 +58,11 @@ export interface EditorController {
 	openPanel: () => void;
 	closePanel: () => void;
 	togglePanel: () => void;
-	/** Whether either editor window is showing; collapsed still counts, closed does not. */
+	/** Whether the editor toolbars are open. */
 	isPanelOpen: () => boolean;
 	/**
 	 * Dock a window, or pass `null` to float it.
-	 * The toolbar accepts `top` and `bottom`, the main panel `left` and `right`,
+	 * The options toolbar stays on `top`, the main panel accepts `left` and `right`,
 	 * and a section `single`. Any other pair is ignored. A section is detached
 	 * from the accordion before it takes the band.
 	 */
@@ -147,35 +148,32 @@ const getInitialPanelPosition = () => {
  * Renders both the main editor panel and any detached floating panels.
  */
 export const Editor: Component<EditorProps> = (props) => {
-	const [toolbarOpen, setToolbarOpen] = createSignal(false);
+	const launcherMode = () => props.launcherMode ?? 'floating';
+	// Hosts with a hidden launcher open the editor explicitly.
+	const [editorOpen, setEditorOpen] = createSignal(launcherMode() !== 'hidden');
 	const [panelOpen, setPanelOpen] = createSignal(false);
 	const [settingsOpen, setSettingsOpen] = createSignal(false);
-	const [toolbarDockRequest, setToolbarDockRequest] = createSignal<DockRequest | null>(null);
 	const [panelDockRequest, setPanelDockRequest] = createSignal<DockRequest | null>(null);
-	const launcherMode = () => props.launcherMode ?? 'floating';
-	const editorOpen = () => toolbarOpen() || panelOpen();
 
-	// Seed before the windows render, so the first layout already reflects the
-	// host's requested docks. No-ops once the user has a layout of their own.
-	// A saved layout that predates the toolbar window gets one on top, once.
+	// Restore the panel layout, including older layouts with a floating toolbar.
 	applyDefaultDocks(props.defaultDocks);
-	seedToolbarDock();
 
 	const sidePanelAllowed = () => debugStore.debug || levelStore.active;
 
 	const openEditor = () => {
-		setToolbarOpen(true);
+		setEditorOpen(true);
 		if (sidePanelAllowed()) setPanelOpen(true);
 	};
 
 	// Entering build mode opens the panel. Closing it by hand does not leave build mode.
 	createEffect(() => {
-		if (levelStore.active) setPanelOpen(true);
+		if (editorOpen() && levelStore.active) setPanelOpen(true);
 	});
 
 	const closeEditor = () => {
-		setToolbarOpen(false);
+		setEditorOpen(false);
 		setPanelOpen(false);
+		setSettingsOpen(false);
 	};
 	const toggleEditor = () => {
 		if (editorOpen()) closeEditor();
@@ -237,23 +235,6 @@ export const Editor: Component<EditorProps> = (props) => {
 		};
 	});
 
-	const toolbarLayout = createMemo(() => {
-		const docked = findDockedSide(debugStore.docks, TOOLBAR_PANEL_ID);
-		if (docked) {
-			const rect = computeDockLayout(debugStore.docks, viewportSize())[TOOLBAR_PANEL_ID];
-			if (rect) {
-				return {
-					initialPosition: { x: rect.x, y: rect.y },
-					initialSize: { width: rect.width, height: rect.height },
-				};
-			}
-		}
-		return {
-			initialPosition: { x: 0, y: 0 },
-			initialSize: { width: 640, height: TOOLBAR_STRIP_THICKNESS },
-		};
-	});
-
 	const controller: EditorController = {
 		openPanel: openEditor,
 		closePanel: closeEditor,
@@ -262,18 +243,14 @@ export const Editor: Component<EditorProps> = (props) => {
 		dockPanel: (side, panelId = MAIN_PANEL_ID) => {
 			if (side !== null && !allowedDockSides(panelId).includes(side)) return;
 
-			if (panelId === TOOLBAR_PANEL_ID) {
-				setToolbarOpen(true);
-				setToolbarDockRequest((previous) => ({
-					side,
-					nonce: (previous?.nonce ?? 0) + 1,
-					panelId,
-				}));
+			if (panelId === COMMON_TOOLBAR_ID || panelId === TOOLBAR_PANEL_ID) {
+				if (panelId === COMMON_TOOLBAR_ID || side === 'top') setEditorOpen(true);
 				return;
 			}
 
 			if (panelId === MAIN_PANEL_ID) {
 				// The panel owns the undock/restore path, so route through it.
+				setEditorOpen(true);
 				setPanelOpen(true);
 				setPanelDockRequest((previous) => ({
 					side,
@@ -289,6 +266,7 @@ export const Editor: Component<EditorProps> = (props) => {
 			}
 
 			// Only a detached section can hold a dock slot.
+			setEditorOpen(true);
 			if (!isPanelDetached(panelId)) {
 				detachPanel(panelId, { x: 100, y: 100 });
 			}
@@ -316,6 +294,7 @@ export const Editor: Component<EditorProps> = (props) => {
 					height: '100vh',
 					width: '100vw',
 					position: 'absolute',
+					'--zylem-options-height': `${debugStore.docks.top.thickness || TOOLBAR_STRIP_THICKNESS}px`,
 					// The overlay must never swallow input meant for the game underneath;
 					// interactive children opt back in with pointer-events: auto.
 					'pointer-events': 'none',
@@ -324,22 +303,17 @@ export const Editor: Component<EditorProps> = (props) => {
 				<Show when={launcherMode() !== 'hidden'}>
 					<EditorToggleButton onToggle={toggleEditor} />
 				</Show>
-				<Show when={toolbarOpen()}>
+				<Show when={editorOpen()}>
 					<FloatingPanel
 						panelId={TOOLBAR_PANEL_ID}
-						label="Toolbar"
+						label="Options"
 						hideTitle
 						chrome="inline"
 						resizable={false}
 						fitDockThickness
-						hugContent
-						initialPosition={toolbarLayout().initialPosition}
-						initialSize={toolbarLayout().initialSize}
-						floatingSize={{ width: 640, height: TOOLBAR_STRIP_THICKNESS }}
+						initialPosition={{ x: 0, y: 0 }}
+						initialSize={{ width: viewportSize().width, height: TOOLBAR_STRIP_THICKNESS }}
 						minSize={{ width: 36, height: 36 }}
-						collapsible
-						collapsed={debugStore.toolbarCollapsed}
-						onCollapsedChange={setToolbarCollapsed}
 						onClose={
 							harnessModeStore.id === 'game-preview'
 								? () => {
@@ -348,15 +322,29 @@ export const Editor: Component<EditorProps> = (props) => {
 									}
 								: undefined
 						}
-						dockRequest={toolbarDockRequest}
 					>
-						{(body) => (
-							<Toolbar
-								orientation={body.dockedSide() ? 'row' : 'column'}
-								panelsOpen={panelOpen()}
-								onTogglePanels={() => setPanelOpen(!panelOpen())}
-							/>
-						)}
+						<OptionsToolbar />
+					</FloatingPanel>
+					<FloatingPanel
+						panelId={COMMON_TOOLBAR_ID}
+						label="Common tools"
+						hideTitle
+						chrome="inline"
+						resizable={false}
+						hugContent
+						initialPosition={
+							debugStore.commonToolbarPosition ?? {
+								x: PANEL_MARGIN,
+								y: (debugStore.docks.top.thickness || TOOLBAR_STRIP_THICKNESS) + PANEL_MARGIN,
+							}
+						}
+						minSize={{ width: 36, height: 36 }}
+						onMove={setCommonToolbarPosition}
+					>
+						<CommonToolbar
+							panelsOpen={panelOpen()}
+							onTogglePanels={() => setPanelOpen(!panelOpen())}
+						/>
 					</FloatingPanel>
 				</Show>
 				<Show when={panelOpen()}>
@@ -373,9 +361,6 @@ export const Editor: Component<EditorProps> = (props) => {
 						onCollapsedChange={setMainCollapsed}
 						onClose={() => setPanelOpen(false)}
 						onSettings={() => setSettingsOpen(true)}
-						onRestoreSibling={toolbarOpen() ? undefined : () => setToolbarOpen(true)}
-						restoreSiblingLabel="Show toolbar"
-						restoreSiblingIcon={<PanelTop size={11} strokeWidth={2.5} aria-hidden="true" />}
 						onMove={handlePanelMove}
 						onResize={setPanelSize}
 						dockRequest={panelDockRequest}
@@ -387,7 +372,9 @@ export const Editor: Component<EditorProps> = (props) => {
 				<PanelSettingsDialog open={settingsOpen()} onOpenChange={setSettingsOpen} />
 
 				{/* Render detached panels */}
-				<For each={getDetachedPanelIds()}>{(panelId) => <DetachedPanel panelId={panelId} />}</For>
+				<For each={editorOpen() ? getDetachedPanelIds() : []}>
+					{(panelId) => <DetachedPanel panelId={panelId} />}
+				</For>
 
 				{/* Right area reserved for future content */}
 				<div style={{ flex: 1 }} />
@@ -400,6 +387,13 @@ export const Editor: Component<EditorProps> = (props) => {
 if (typeof window !== 'undefined' && !import.meta.env.VITEST) {
 	const container = document.getElementById('zylem-editor-container');
 	if (container) {
-		render(() => <Editor />, container);
+		render(
+			() => (
+				<EditorProvider>
+					<Editor />
+				</EditorProvider>
+			),
+			container
+		);
 	}
 }

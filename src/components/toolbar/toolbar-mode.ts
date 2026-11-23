@@ -1,21 +1,19 @@
-import type { ToolbarMode } from '@zylem/ui/components';
 import type { HarnessModeId } from '../../dev/harness-modes';
 
 /**
- * Resting color of the rail for each harness mode. Selected, on, and danger
- * jewels stay their own colors. Matches the colorways in `@zylem/ui`.
+ * The common mode button and the corresponding options share one color.
  */
-const TOOLBAR_MODE: Record<HarnessModeId, ToolbarMode> = {
+const TOOLBAR_MODE = {
 	'game-preview': 'black',
 	'stage-editor': 'primary',
 	'level-builder-mesh': 'white',
 	'level-builder-navigation': 'brown',
-	'level-builder-decoration': 'yellow',
-	'hud-view': 'magenta',
+	'level-builder-decoration': 'gold',
+	'hud-view': 'red',
 	'entity-editor': 'purple',
-};
+} as const satisfies Record<HarnessModeId, string>;
 
 /** The toolbar colorway for a harness mode. Unset mode keeps the primary glass. */
-export function toolbarModeFor(id: HarnessModeId | null): ToolbarMode {
+export function toolbarModeFor(id: HarnessModeId | null) {
 	return id ? TOOLBAR_MODE[id] : 'primary';
 }

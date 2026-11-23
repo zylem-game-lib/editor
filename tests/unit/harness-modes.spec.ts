@@ -25,6 +25,7 @@ import {
 	harnessModeState,
 	isHarnessSlot,
 	onHarnessModeChange,
+	selectAuthoringMode,
 } from '../../src/dev/harness-modes';
 
 const LEVEL_MODES = [
@@ -54,8 +55,7 @@ describe('harness modes', () => {
 			level: false,
 			captureKeys: false,
 			layer: null,
-			main: ['play', 'debug'],
-			context: [],
+			context: ['snap', 'grid', 'translate', 'rotate', 'scale', 'play', 'undo', 'redo'],
 		});
 	});
 
@@ -67,8 +67,18 @@ describe('harness modes', () => {
 			level: false,
 			captureKeys: true,
 			layer: null,
-			main: ['debug', 'select', 'camera', 'play'],
-			context: ['translate', 'rotate', 'scale', 'snap', 'add-object', 'delete', 'undo', 'redo'],
+			context: [
+				'snap',
+				'grid',
+				'translate',
+				'rotate',
+				'scale',
+				'add-object',
+				'delete',
+				'play',
+				'undo',
+				'redo',
+			],
 		});
 	});
 
@@ -80,22 +90,22 @@ describe('harness modes', () => {
 			debug: true,
 			level: true,
 			layer: 'solid',
-			main: ['debug', 'select', 'camera'],
 			context: [
 				'snap',
 				'grid',
+				'translate',
+				'rotate',
+				'scale',
 				'draw-brush',
+				'terrain-plane',
+				'delete',
 				'clip-brush',
 				'vertex-brush',
 				'edge-brush',
 				'face-brush',
 				'shear-brush',
 				'subdivide-brush',
-				'translate',
-				'rotate',
-				'scale',
 				'duplicate-selection',
-				'delete',
 				'undo',
 				'redo',
 			],
@@ -113,16 +123,19 @@ describe('harness modes', () => {
 		expect(harnessModeProfile('level-builder-navigation')).toMatchObject({
 			label: 'Map Navigation',
 			layer: 'entity',
-			main: ['debug', 'select', 'camera'],
 			context: [
 				'snap',
 				'grid',
-				'navmesh',
+				'translate',
+				'rotate',
+				'scale',
 				'add-spawn',
 				'add-trigger',
+				'delete',
+				'navmesh',
+				'terrain-tag',
 				'directional-vector',
 				'obstacle-brush',
-				'delete',
 				'undo',
 				'redo',
 			],
@@ -131,28 +144,42 @@ describe('harness modes', () => {
 
 	it('gives Decorations the doodad layer and the look tools', () => {
 		expect(harnessModeProfile('level-builder-decoration')).toMatchObject({
-			label: 'Decorations',
+			label: 'Decoration',
 			layer: 'doodad',
-			main: ['debug', 'select', 'camera'],
 			context: [
 				'snap',
 				'grid',
-				'uv-brush',
-				'decal',
-				'splat',
 				'translate',
 				'rotate',
 				'scale',
+				'add-doodad',
+				'delete',
+				'uv-brush',
+				'decal',
+				'splat',
 				'undo',
 				'redo',
 			],
 		});
 	});
 
-	it('gives every editing mode the camera menu', () => {
-		for (const id of ['stage-editor', ...LEVEL_MODES, 'hud-view', 'entity-editor'] as const) {
-			expect(harnessModeProfile(id).main).toContain('camera');
-			expect(harnessModeProfile(id).cameraLayer).toBe(false);
+	it('keeps both toolbars available across all modes', () => {
+		for (const profile of HARNESS_MODES) {
+			expect(profile.main).toEqual([
+				'save',
+				'load',
+				'debug',
+				'select',
+				'camera',
+				'panel',
+				...LEVEL_MODES,
+				'hud-view',
+				'entity-editor',
+			]);
+			expect(profile.cameraLayer).toBe(false);
+			expect(profile.context.slice(0, 5)).toEqual(['snap', 'grid', 'translate', 'rotate', 'scale']);
+			expect(profile.context.slice(-2)).toEqual(['undo', 'redo']);
+			expect(new Set(profile.context).size).toBe(profile.context.length);
 		}
 		for (const id of LEVEL_MODES) {
 			expect(harnessModeProfile(id).context).not.toEqual(
@@ -163,20 +190,36 @@ describe('harness modes', () => {
 
 	it('gives HUD View and Entity Inspector their slots', () => {
 		expect(harnessModeProfile('hud-view')).toMatchObject({
-			label: 'HUD View',
+			label: 'HUD Creator',
 			camera: 'game',
 			captureKeys: false,
 			layer: null,
-			main: ['select', 'camera'],
-			context: ['place-hud', 'bind-variable'],
+			context: [
+				'snap',
+				'grid',
+				'translate',
+				'rotate',
+				'scale',
+				'place-hud',
+				'delete',
+				'bind-variable',
+				'undo',
+				'redo',
+			],
 		});
 		expect(harnessModeProfile('entity-editor').label).toBe('Entity Inspector');
 		expect(harnessModeProfile('entity-editor').context).toEqual([
+			'snap',
+			'grid',
 			'translate',
 			'rotate',
 			'scale',
+			'add-object',
+			'delete',
 			'geometry',
 			'collision',
+			'undo',
+			'redo',
 		]);
 	});
 });
@@ -220,6 +263,15 @@ describe('applyHarnessMode', () => {
 		expect(catalogState.armedTypeId).toBeNull();
 		expect(addTypeMessages).toEqual([null]);
 		expect(levelState.placement).toBeNull();
+	});
+
+	it('keeps an armed brush when its common mode button is pressed again', () => {
+		selectAuthoringMode('level-builder-mesh');
+		setDebugTool('brush');
+		toolMessages = [];
+		selectAuthoringMode('level-builder-mesh');
+		expect(getDebugTool()).toBe('brush');
+		expect(toolMessages).toEqual([]);
 	});
 
 	it('tells the game nothing is armed even when the editor already thought so', () => {

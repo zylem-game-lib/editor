@@ -11,8 +11,8 @@ describe('toolbar colorways', () => {
 		expect(toolbarModeFor('stage-editor')).toBe('primary');
 		expect(toolbarModeFor('level-builder-mesh')).toBe('white');
 		expect(toolbarModeFor('level-builder-navigation')).toBe('brown');
-		expect(toolbarModeFor('level-builder-decoration')).toBe('yellow');
-		expect(toolbarModeFor('hud-view')).toBe('magenta');
+		expect(toolbarModeFor('level-builder-decoration')).toBe('gold');
+		expect(toolbarModeFor('hud-view')).toBe('red');
 		expect(toolbarModeFor('entity-editor')).toBe('purple');
 	});
 });

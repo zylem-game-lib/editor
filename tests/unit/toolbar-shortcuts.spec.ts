@@ -40,6 +40,7 @@ import {
 } from '../../src/components/toolbar/toolbar-shortcuts';
 import { setSpaceHeld, viewState } from '../../src/components/toolbar/view-state';
 import { transformState } from '../../src/components/transform/transform-state';
+import { applyHarnessMode, harnessModeState } from '../../src/dev/harness-modes';
 
 function keydown(init: Partial<KeyboardEventInit> & { key: string }): KeyboardEvent {
 	return new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
@@ -69,6 +70,7 @@ let stopCapture: Array<() => void> = [];
 let uninstall: (() => void) | null = null;
 
 beforeEach(() => {
+	harnessModeState.id = null;
 	const { channel } = getZylemBridge();
 	channel.reset();
 
@@ -276,6 +278,24 @@ describe('formatShortcut', () => {
 });
 
 describe('installToolbarShortcuts', () => {
+	it('keeps the Add and Build keys in sync with the selected level mode', () => {
+		uninstall = installToolbarShortcuts();
+		applyHarnessMode('level-builder-mesh');
+		press({ key: 'a' });
+		expect(getDebugTool()).toBe('brush');
+		expect(levelState.activeLayer).toBe('solid');
+
+		applyHarnessMode('level-builder-navigation');
+		press({ key: 'a' });
+		expect(levelState.placement?.kind).toBe('spawn');
+		press({ key: 'b' });
+		expect(harnessModeState.id).toBe('stage-editor');
+		expect(levelState.active).toBe(false);
+		press({ key: 'b' });
+		expect(harnessModeState.id).toBe('level-builder-navigation');
+		expect(levelState.activeLayer).toBe('entity');
+	});
+
 	it('switches tools from the keyboard while the simulation runs', () => {
 		uninstall = installToolbarShortcuts();
 

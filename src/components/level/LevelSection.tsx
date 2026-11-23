@@ -4,6 +4,7 @@ import {
 	type EntityPlacement,
 	type LevelDocument,
 	type LevelLayerId,
+	MAX_TERRAIN_CELLS,
 	type LevelSpawnKind as SpawnKind,
 	sectorSizeOf,
 	sectorTint,
@@ -12,13 +13,17 @@ import {
 	Badge,
 	Button,
 	Checkbox,
+	Callout,
 	NumberField,
 	PropertyList,
 	Select,
 	SidebarItem,
 } from '@zylem/ui/components';
 import { type Component, createMemo, createSignal, For, type JSX, Show } from 'solid-js';
+import { LEVEL_MODE_BY_LAYER, selectAuthoringMode } from '../../dev/harness-modes';
 import { PropertyRow } from '../common/PropertyRow';
+import { debugStore } from '../editor-store';
+import { TerrainBrushRadius } from './TerrainBrushRadius';
 import { type SectorGroup, solidsBySector } from './level-sectors';
 import {
 	captureLevelEdit,
@@ -26,7 +31,6 @@ import {
 	levelStore,
 	patchLevelEntity,
 	selectLevelRow,
-	setActiveLayer,
 	setLevelDrawSegments,
 	setLevelDrawShape,
 	setLevelDrawSides,
@@ -35,6 +39,7 @@ import {
 	setLevelSectorSize,
 	setLevelSectorTint,
 	setLevelSubdivideTile,
+	setTerrainBrushSize,
 	toggleLevelLayerHidden,
 	toggleLevelSectorHidden,
 } from './level-state';
@@ -99,7 +104,10 @@ export const LevelSection: Component = () => {
 	const selected = createMemo(() => new Set(levelStore.selectedIds));
 	const sectors = createMemo(() => solidsBySector(levelStore.document));
 	const count = () =>
-		document().solids.length + document().doodads.length + document().entities.length;
+		document().solids.length +
+		(document().terrain?.length ?? 0) +
+		document().doodads.length +
+		document().entities.length;
 	const entityId = () => {
 		const [only, ...rest] = levelStore.selectedIds;
 		if (!only || rest.length > 0) return null;
@@ -108,6 +116,7 @@ export const LevelSection: Component = () => {
 
 	return (
 		<div class="panel-content">
+			<TerrainSettings />
 			<LevelSettings />
 			<Show
 				when={count() > 0}
@@ -125,6 +134,14 @@ export const LevelSection: Component = () => {
 								<For each={sectors()}>
 									{(group) => <SectorSection group={group} selected={selected()} />}
 								</For>
+								<LevelRows
+									rows={(document().terrain ?? []).map((plane) => ({
+										id: plane.id,
+										label: 'Terrain plane',
+										detail: `${plane.cells} × ${plane.cells} cells`,
+									}))}
+									selected={selected()}
+								/>
 							</Show>
 						</LayerSection>
 					)}
@@ -134,6 +151,51 @@ export const LevelSection: Component = () => {
 		</div>
 	);
 };
+
+const TerrainSettings: Component = () => (
+	<Show
+		when={
+			debugStore.tool === 'terrain-plane' ||
+			debugStore.tool === 'terrain-raise' ||
+			debugStore.tool === 'terrain-lower'
+		}
+	>
+		<PropertyList labelWidth="104px">
+			<Show
+				when={debugStore.tool === 'terrain-plane'}
+				fallback={
+					<>
+						<TerrainBrushRadius />
+						<PropertyRow label="Sculpt depth">
+							<NumberField
+								aria-label="Terrain sculpt depth per stroke"
+								value={levelStore.terrainBrush.strength}
+								minValue={0.01}
+								step={0.25}
+								onCommit={(value) => setTerrainBrushSize('strength', value)}
+							/>
+						</PropertyRow>
+					</>
+				}
+			>
+				<PropertyRow label="Plane size">
+					<NumberField
+						aria-label="Plane size in cells per side"
+						value={levelStore.terrainBrush.cells}
+						minValue={1}
+						maxValue={MAX_TERRAIN_CELLS}
+						onCommit={(value) => setTerrainBrushSize('cells', value)}
+					/>
+				</PropertyRow>
+			</Show>
+		</PropertyList>
+		<Callout>
+			{debugStore.tool === 'terrain-plane'
+				? 'Click to place the center of the terrain plane.'
+				: 'Drag over the plane to sculpt. Repeat a stroke to build up the height change.'}
+		</Callout>
+	</Show>
+);
 
 /** The sector grid, the primitive the brush draws, and the subdivide tile. */
 const LevelSettings: Component = () => (
@@ -221,7 +283,7 @@ const LayerSection: Component<{ layer: (typeof LAYERS)[number]; children: JSX.El
 					size="sm"
 					variant="ghost"
 					on={levelStore.activeLayer === props.layer.id}
-					onClick={() => setActiveLayer(props.layer.id)}
+					onClick={() => selectAuthoringMode(LEVEL_MODE_BY_LAYER[props.layer.id])}
 				>
 					{props.layer.label}
 				</Button>

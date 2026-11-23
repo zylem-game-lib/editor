@@ -138,13 +138,12 @@ export interface MountZylemEditorOptions extends EditorStateBridgeOptions {
 	/**
 	 * Dock layout to seed on first run.
 	 *
-	 * `'toolbar'` sits on `top` or `bottom`. `'main'` sits on `left` or `right`.
+	 * The options toolbar (`'toolbar'`) occupies `top`. The common toolbar floats.
+	 * `'main'` sits on `left` or `right`.
 	 * A section such as `'console'` sits in `single`, the full-width band above
 	 * the bottom edge. A section a host still lists on `bottom` is read as
-	 * `single`. Listing both a bottom toolbar and a section keeps them stacked;
-	 * docking a section into `single` later releases a bottom toolbar. A host
-	 * that omits the toolbar still gets it on top. Ignored once the user has a
-	 * saved layout.
+	 * `single`. The editor migrates earlier toolbar positions to the top and
+	 * restores the user's saved panel layout on subsequent mounts.
 	 *
 	 * @example
 	 * ```ts
@@ -165,7 +164,7 @@ export interface MountedZylemEditor extends EditorStateBridge {
 	element: ZylemEditorElement;
 	/**
 	 * Dock a window, or pass `null` to float it.
-	 * The toolbar accepts `top` and `bottom`, the main panel `left` and `right`,
+	 * The options toolbar stays on `top`, the main panel accepts `left` and `right`,
 	 * and a section `single`. Any other pair is ignored.
 	 */
 	dockPanel(side: DockSide | null, panelId?: DockPanelId): void;

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MAIN_PANEL_ID, TOOLBAR_PANEL_ID } from '../../src/components/common/dock-layout';
+import {
+	COMMON_TOOLBAR_ID,
+	MAIN_PANEL_ID,
+	TOOLBAR_PANEL_ID,
+} from '../../src/components/common/dock-layout';
 import {
 	dockSideFromWindow,
 	toWindowDock,
@@ -7,11 +11,12 @@ import {
 } from '../../src/components/common/window-dock';
 
 describe('window dock menu', () => {
-	it('keeps the toolbar on the default top, float, and bottom menu', () => {
-		expect(windowDockOptions(TOOLBAR_PANEL_ID)).toBeUndefined();
+	it('does not offer a dock menu on either toolbar', () => {
+		expect(windowDockOptions(TOOLBAR_PANEL_ID)).toEqual([]);
+		expect(windowDockOptions(COMMON_TOOLBAR_ID)).toEqual([]);
 		expect(toWindowDock('top')).toBe('top');
 		expect(toWindowDock(null)).toBe('float');
-		expect(dockSideFromWindow(TOOLBAR_PANEL_ID, 'bottom')).toBe('bottom');
+		expect(dockSideFromWindow(TOOLBAR_PANEL_ID, 'bottom')).toBeNull();
 		expect(dockSideFromWindow(TOOLBAR_PANEL_ID, 'float')).toBeNull();
 	});
 

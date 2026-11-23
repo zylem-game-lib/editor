@@ -36,6 +36,32 @@ For a host that wants to drive the editor programmatically, see
 `mountZylemEditor`, `attachEditorStateBridge`, and the undo/redo, catalog, and
 transform exports in `src/index.ts`.
 
+## Editor toolbars
+
+The **common toolbar** floats over the scene. Drag its grip to move it. It holds
+Save and Load, followed by Debug, Select, Camera, and Panel. The five mode
+buttons stay in place when the side panel closes or the mode changes.
+
+The **options toolbar** stays in the top dock. Snap to grid and Show grid come
+first, followed by Move, Rotate, Scale, the current mode's editing tools, and
+Undo and Redo. The mode button and its options share a color.
+
+| Mode | Color | Mode tools include |
+| --- | --- | --- |
+| Level Mesh | White | Add a brush, clip, edit vertices, edges, and faces |
+| Map Navigation | Brown | Place a spawn or trigger, bake a navmesh, add a traversal link |
+| Decoration | Gold | Add a doodad, paint with the UV brush |
+| HUD Creator | Red | HUD placement and variable binding (planned) |
+| Entity Inspector | Purple | Add or delete an entity |
+
+Save uses the host's existing save handler. Load is visible and disabled.
+
+### Planned Load dialog
+
+1. Ask the host for previous saves for the current project, with a stable ID and a display label for each save.
+2. Show the saves in a dropdown. Selecting one only changes the pending choice. Enable **Confirm** once a save is selected. **Cancel** closes the dialog.
+3. On **Confirm**, ask the host to restore that save's stage and level. On success, reset the editor's undo history and mark the restored state as saved. If loading fails, keep the current state and show the error in the dialog.
+
 ## Development
 
 Requires Node `v22.12.0` (see `.nvmrc`) and [pnpm](https://pnpm.io/).
@@ -92,16 +118,24 @@ zw publish @zylem/editor
 Or manually: `pnpm version patch && git push --follow-tags`. The
 `prepublishOnly` script runs the production build and the unit tests.
 
+## Terrain planes
+
+In **Level Mesh**, choose **Add terrain plane** and click its center in the scene. The Level panel sets the number of cells per side before placement. **Raise terrain** becomes active after placement. The same toolbar menu offers **Lower terrain**. Drag to sculpt a slope and repeat a stroke for more depth. Brush radius is measured in cells.
+
+In **Decoration**, choose **UV brush** and pick a built-in or uploaded image in **Level Texture**. Drag to paint cells or use **No texture** to erase. Each cell stores one texture and its UV settings.
+
+In **Map Navigation**, choose **Paint terrain tags**, enter a surface name such as `mud`, and drag. An empty name clears the tag. Game code can read `stage.terrainAt(characterPosition)?.tag` for a player or NPC. Each game defines the effect. Shape, texture and tag strokes each have their own undo step.
+
 ## Map Navigation
 
-Open **Level Builder → Map Navigation** and expand the **Map Navigation** panel. The toolbar's navigation slots now bake a mesh, author a traversal link, or draw an obstacle volume.
+Choose **Map Navigation** on the floating toolbar and expand the **Map Navigation** panel. The options toolbar can bake a mesh, author a traversal link, or draw an obstacle volume.
 
-1. Author level solids and set agent radius, height, step height, slope, and voxel resolution.
+1. Author level solids or terrain planes and set agent radius, height, step height, slope, and voxel resolution.
 2. Click **Bake navmesh**. Toggle **Show navigation** to inspect the overlay.
-3. Click **Test path**, then click two solid surfaces. The panel reports complete, partial, or unreachable routes.
+3. Click **Test path**, then click two level surfaces. The panel reports complete, partial, or unreachable routes.
 4. Use **Obstacle** for a two-corner volume, or **Traversal link** for two endpoints. Links can be one-way or two-way. Press Escape to finish a tool, then rebake after editing.
 5. Save through the existing host save action. Navigation authoring and the baked binary are included in the level JSON and participate in undo/redo.
 
-Baking uses level solids, including hidden sectors. Doodads, gameplay markers, and live stage entities are excluded. Use the selected-solid inclusion controls or obstacle volumes to adjust navigation geometry. Changed inputs mark a bake stale and disable path tests until rebaked. Directional vectors are represented by directed traversal links; crowd movement and flow fields are outside this workflow.
+Baking uses level solids and sculpted terrain, including hidden sectors. Doodads, gameplay markers, and live stage entities are excluded. Use the selected-solid inclusion controls or obstacle volumes to adjust navigation geometry. Changed inputs mark a bake stale and disable path tests until rebaked. Painting textures or terrain tags keeps the current bake valid. Directional vectors are represented by directed traversal links.
 
-This branch requires the matching `feature/recast-navigation` changes in `zylem`. Use `zw link dev` and build the sibling bridge and game-lib packages before building this editor. Published 0.9.9 packages do not expose the new navigation protocol. Before release, publish bridge/game-lib first and update this repo's registry ranges and lockfile to those releases. See [runtime navigation documentation](https://github.com/zylem-game-lib/zylem/blob/feature/recast-navigation/packages/game-lib/NAVIGATION.md) for API and bake limits.
+Editor 0.10.0 uses `@zylem/bridge` 0.10.0 and `@zylem/game-lib` 0.12.0 for terrain and navigation. For local development, use `zw link dev` and build the sibling packages. The [runtime navigation guide](https://zylem-game-lib.github.io/zylem/docs/game-and-stages/navigation-meshes) covers the API and bake limits.

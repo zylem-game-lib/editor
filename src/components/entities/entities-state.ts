@@ -3,21 +3,11 @@
  * Manages debug state and entity selection/hover.
  */
 
+import type { BridgeDebugTool } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
 import { editorEvents } from '../events';
 
-export type DebugTools =
-	| 'select'
-	| 'translate'
-	| 'rotate'
-	| 'scale'
-	| 'delete'
-	| 'add'
-	| 'brush'
-	| 'clip'
-	| 'shear'
-	| 'paint'
-	| 'none';
+export type DebugTools = BridgeDebugTool;
 
 export interface DebugState {
 	paused: boolean;

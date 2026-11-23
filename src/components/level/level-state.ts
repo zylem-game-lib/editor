@@ -13,11 +13,16 @@
 
 import {
 	type BridgeVec3,
+	applyTerrainBrush,
 	type BrushShape,
 	type BrushSurface,
 	builtinTextureKey,
 	copySurface,
 	DEFAULT_DRAW_SHAPE,
+	DEFAULT_TERRAIN_BRUSH,
+	DEFAULT_TERRAIN_CELLS,
+	MAX_TERRAIN_CELLS,
+	type TerrainBrushSettings,
 	type LevelDocument,
 	type LevelDrawShape,
 	type LevelElementMode,
@@ -97,6 +102,7 @@ export interface LevelState {
 	subdivideTile: number;
 	/** What the UV brush lays on a face. `null` takes the texture off. */
 	paintSurface: BrushSurface | null;
+	terrainBrush: TerrainBrushSettings;
 	undoDepth: number;
 	redoDepth: number;
 	undoLabel: string | null;
@@ -115,6 +121,12 @@ interface LevelHistoryEntry {
 	selectedElements: LevelElementRef[];
 }
 
+const INITIAL_TERRAIN_BRUSH = {
+	...DEFAULT_TERRAIN_BRUSH,
+	cells: DEFAULT_TERRAIN_CELLS,
+	tag: 'grass',
+};
+
 export const levelState = proxy<LevelState>({
 	active: false,
 	shown: false,
@@ -131,6 +143,7 @@ export const levelState = proxy<LevelState>({
 	drawShape: { ...DEFAULT_DRAW_SHAPE },
 	subdivideTile: DEFAULT_SUBDIVIDE_TILE,
 	paintSurface: null,
+	terrainBrush: { ...INITIAL_TERRAIN_BRUSH },
 	undoDepth: 0,
 	redoDepth: 0,
 	undoLabel: null,
@@ -282,7 +295,10 @@ function closeLevelPreview(): void {
 
 function isEmptyLevel(document: LevelDocument): boolean {
 	return (
-		document.solids.length === 0 && document.doodads.length === 0 && document.entities.length === 0
+		document.solids.length === 0 &&
+		!document.terrain?.length &&
+		document.doodads.length === 0 &&
+		document.entities.length === 0
 	);
 }
 
@@ -317,6 +333,7 @@ export function syncLevelDocument(): void {
 		placement: levelState.placement ? clonePlacement(levelState.placement) : null,
 		drawShape: { ...levelState.drawShape },
 		paintSurface: tools ? levelPaintSurface() : null,
+		terrainBrush: { ...levelState.terrainBrush, tag: levelState.terrainBrush.tag?.trim() || null },
 		tools,
 	});
 }
@@ -440,6 +457,20 @@ export function setLevelSubdivideTile(tile: number): void {
 	if (Number.isFinite(tile) && tile > 0) levelState.subdivideTile = tile;
 }
 
+export function setTerrainBrushSize(key: 'cells' | 'radius' | 'strength', value: number): void {
+	if (!Number.isFinite(value)) return;
+	const settings = levelState.terrainBrush;
+	if (key === 'cells') settings.cells = Math.min(MAX_TERRAIN_CELLS, Math.max(1, Math.round(value)));
+	else settings[key] = Math.max(key === 'radius' ? 0.75 : 0.01, value);
+	syncLevelDocument();
+}
+
+export function setTerrainTag(value: string): void {
+	const previous = levelState.terrainBrush.tag?.trim() ?? '';
+	levelState.terrainBrush.tag = value || null;
+	if (previous !== value.trim()) syncLevelDocument();
+}
+
 function pickLevelObjects(payload: LevelSelectPayload): void {
 	levelState.selectedIds = pickObjects(levelState.document, levelState.selectedIds, payload);
 	const { id } = payload;
@@ -504,11 +535,12 @@ export function clearLevelSelection(): boolean {
 const GESTURE_LABELS: Record<
 	Exclude<
 		LevelGesture['kind'],
-		'primitive' | 'element-move' | 'element-delete' | 'transform' | 'paint'
+		'primitive' | 'element-move' | 'element-delete' | 'transform' | 'paint' | 'terrain-stroke'
 	>,
 	string
 > = {
 	clip: 'Clip brush',
+	'terrain-plane': 'Add terrain plane',
 	'face-move': 'Move face',
 	'face-extrude': 'Extrude face',
 	shear: 'Shear face',
@@ -530,6 +562,12 @@ const TRANSFORM_LABELS = { translate: 'Move', rotate: 'Rotate', scale: 'Scale' }
 /** The undo label for a gesture. */
 export function levelGestureLabel(gesture: LevelGesture): string {
 	switch (gesture.kind) {
+		case 'terrain-stroke':
+			if (gesture.brush.kind === 'sculpt')
+				return gesture.brush.delta > 0 ? 'Raise terrain' : 'Lower terrain';
+			if (gesture.brush.kind === 'tag')
+				return gesture.brush.tag ? 'Paint terrain tag' : 'Clear terrain tag';
+			return gesture.brush.surface ? 'Paint terrain texture' : 'Clear terrain texture';
 		case 'primitive':
 			return PRIMITIVE_LABELS[gesture.shape.shape];
 		case 'element-move': {
@@ -566,13 +604,19 @@ function commitEdit(
 	syncLevelDocument();
 }
 
-/** Apply a gesture from the game. A rejected edit syncs the current document so the ghost resets. */
+function nextDocumentId(): string {
+	let id = createLevelId();
+	while (layerOf(levelState.document, id)) id = createLevelId();
+	return id;
+}
+
+/** A rejected gesture syncs the document back to restore the preview. */
 export function applyIncomingGesture(gesture: LevelGesture): boolean {
 	if (!levelState.active) return false;
 	const edit = applyLevelGesture(
 		levelState.document,
 		gesture,
-		createLevelId,
+		nextDocumentId,
 		levelState.selectedIds,
 		levelState.selectedElements
 	);
@@ -589,7 +633,12 @@ export function applyIncomingGesture(gesture: LevelGesture): boolean {
  * the owning solids are copied, and the copies are selected as objects.
  */
 export function duplicateLevelSelection(offset: BridgeVec3): boolean {
-	const edit = duplicateObjects(levelState.document, levelState.selectedIds, offset, createLevelId);
+	const edit = duplicateObjects(
+		levelState.document,
+		levelState.selectedIds,
+		offset,
+		nextDocumentId
+	);
 	if (!edit) return false;
 	commitEdit('Duplicate', edit, 'object');
 	return true;
@@ -604,7 +653,7 @@ export function subdivideLevelSelection(): boolean {
 		levelState.document,
 		levelState.selectedIds,
 		levelState.subdivideTile,
-		createLevelId
+		nextDocumentId
 	);
 	if (!edit) return false;
 	commitEdit('Subdivide', edit, 'object');
@@ -632,13 +681,29 @@ function paintTargets(): LevelElementRef[] {
  * @returns `false` when nothing changed.
  */
 export function paintLevelSelection(surface: BrushSurface | null): boolean {
-	const edit = paintFaces(
+	let edit = paintFaces(
 		levelState.document,
 		paintTargets(),
 		surface,
 		levelState.selectedIds,
 		levelState.selectedElements
 	);
+	if (levelState.elementMode === 'object' && levelState.document.terrain?.length) {
+		const document = edit?.document ?? levelState.document;
+		let changed = false;
+		const terrain = document.terrain!.map((plane) => {
+			if (!levelState.selectedIds.includes(plane.id)) return plane;
+			const weights = Array.from({ length: plane.cells ** 2 }, (_, cell): [number, number] => [
+				cell,
+				1,
+			]);
+			const painted = applyTerrainBrush(plane, { kind: 'texture', surface }, weights);
+			if (painted !== plane) changed = true;
+			return painted;
+		});
+		if (changed)
+			edit = { document: { ...document, terrain }, selectIds: [...levelState.selectedIds] };
+	}
 	if (!edit) return false;
 	commitEdit(surface ? 'Paint texture' : 'Clear texture', edit);
 	return true;
@@ -778,6 +843,7 @@ export function resetLevelEditor(): void {
 	levelState.drawShape = { ...DEFAULT_DRAW_SHAPE };
 	levelState.subdivideTile = DEFAULT_SUBDIVIDE_TILE;
 	levelState.paintSurface = null;
+	levelState.terrainBrush = { ...INITIAL_TERRAIN_BRUSH };
 	undoStack.length = 0;
 	redoStack.length = 0;
 	markLevelSaved();

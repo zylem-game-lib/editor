@@ -18,6 +18,7 @@ import {
 } from '../editor-store';
 import {
 	allowedDockSides,
+	COMMON_TOOLBAR_ID,
 	clampThickness,
 	computeDockLayout,
 	type DockPanelId,
@@ -29,6 +30,7 @@ import {
 	innerEdgeFor,
 	isHorizontalSide,
 	previewDockRect,
+	resolveThickness,
 } from './dock-layout';
 import { viewportSize } from './viewport';
 
@@ -72,12 +74,6 @@ interface CreatePanelDockingOptions {
 	panelRef: Accessor<HTMLDivElement | undefined>;
 	onPositionCommit?: (position: PanelPosition) => void;
 	onSizeCommit?: (size: PanelSize) => void;
-	/**
-	 * The floating window wraps its content, as the toolbar does. Its free
-	 * footprint differs from the docked strip and is only known once it has
-	 * laid out.
-	 */
-	hugContent?: boolean;
 }
 
 /**
@@ -159,12 +155,6 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 		const panelElement = options.panelRef();
 		if (panelElement) {
 			const rect = panelElement.getBoundingClientRect();
-			// Undocking the toolbar happens in this same pointer event, so the
-			// element can still be the full docked strip. Use the free-float
-			// footprint until it has laid out.
-			if (options.hugContent && isMoving() && rect.width > 220) {
-				return { width: 96, height: 160 };
-			}
 			return { width: rect.width, height: rect.height };
 		}
 		return options.size();
@@ -194,6 +184,14 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 		};
 	};
 
+	// Keep the common palette's grip below the options, including after a resize.
+	const topInset = () =>
+		options.panelId === COMMON_TOOLBAR_ID
+			? resolveThickness(debugStore.docks, 'top', viewportSize())
+			: 0;
+	const clampY = (y: number, height: number) =>
+		Math.max(topInset(), Math.min(y, viewportSize().height - height));
+
 	const fitPanelToViewport = (
 		currentX: number,
 		currentY: number,
@@ -203,11 +201,10 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 		const viewport = viewportSize();
 		const fittedSize = clampSizeToViewport(currentWidth, currentHeight);
 		const maxX = Math.max(0, viewport.width - fittedSize.width);
-		const maxY = Math.max(0, viewport.height - fittedSize.height);
 		return {
 			position: {
 				x: Math.max(0, Math.min(currentX, maxX)),
-				y: Math.max(0, Math.min(currentY, maxY)),
+				y: clampY(currentY, fittedSize.height),
 			},
 			size: fittedSize,
 		};
@@ -238,7 +235,7 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 		const live = getLiveSize();
 		return {
 			x: Math.max(0, Math.min(x, viewport.width - live.width)),
-			y: Math.max(0, Math.min(y, viewport.height - live.height)),
+			y: clampY(y, live.height),
 		};
 	};
 
@@ -262,14 +259,6 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 		hideDockPreview();
 		if (!wasDocked) {
 			return { position: currentPos, size: currentSize };
-		}
-
-		if (options.hugContent) {
-			// The docked strip becomes the free column. Keep its grab header
-			// under the pointer instead of leaving it at the dock's origin.
-			const fitted = fitPanelToViewport(grabX - 47, grabY - 36, 96, 48);
-			options.setPosition(fitted.position);
-			return { position: fitted.position, size: currentSize };
 		}
 
 		const preferred = undockedSize();
@@ -408,8 +397,7 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 		setIsAutoHeight(false);
 	};
 
-	// Someone else took this window's zone (a section releasing the bottom
-	// toolbar, or a new section replacing the one in the band). The registry
+	// A different section took this window's zone. The registry
 	// update alone would leave the stretched dock rect in place.
 	let previousSide: DockSide | null = untrack(() => dockedSide());
 	createEffect(() => {
@@ -455,6 +443,7 @@ export function createPanelDocking(options: CreatePanelDockingOptions) {
 	// One shared viewport signal replaces the per-panel resize listeners.
 	createEffect(() => {
 		viewportSize();
+		topInset();
 		untrack(fitFloatingPanelToViewport);
 	});
 

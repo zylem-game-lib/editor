@@ -15,6 +15,9 @@ import {
 	type BrushPlane,
 	type BrushSolid,
 	type BrushSurface,
+	applyTerrainBrush,
+	createTerrainPlane,
+	MAX_TERRAIN_CELLS,
 	clipBrush,
 	copySurface,
 	deleteBrushElements,
@@ -70,6 +73,7 @@ export function cloneLevelDocument(document: LevelDocument): LevelDocument {
 
 export function layerOf(document: LevelDocument, id: string): LevelLayerId | null {
 	if (document.solids.some((solid) => solid.id === id)) return 'solid';
+	if (document.terrain?.some((plane) => plane.id === id)) return 'solid';
 	if (document.doodads.some((doodad) => doodad.id === id)) return 'doodad';
 	if (document.entities.some((entity) => entity.id === id)) return 'entity';
 	return null;
@@ -223,6 +227,34 @@ export function applyLevelGesture(
 	selectedElements: readonly LevelElementRef[] = []
 ): LevelEdit | null {
 	switch (gesture.kind) {
+		case 'terrain-plane': {
+			if (
+				!Number.isInteger(gesture.cells) ||
+				gesture.cells < 1 ||
+				gesture.cells > MAX_TERRAIN_CELLS ||
+				!Object.values(gesture.position).every(Number.isFinite)
+			)
+				return null;
+			const plane = createTerrainPlane(nextId(), gesture.position, gesture.cells);
+			return {
+				document: { ...document, terrain: [...(document.terrain ?? []), plane] },
+				selectIds: [plane.id],
+			};
+		}
+		case 'terrain-stroke': {
+			const plane = document.terrain?.find((entry) => entry.id === gesture.planeId);
+			if (!plane) return null;
+			const next = applyTerrainBrush(plane, gesture.brush, gesture.weights);
+			if (next === plane) return null;
+			return {
+				document: {
+					...document,
+					terrain: document.terrain!.map((entry) => (entry.id === plane.id ? next : entry)),
+				},
+				selectIds: [...selectedIds],
+				selectElements: selectedElements.map(copyRef),
+			};
+		}
 		case 'primitive':
 			return addPrimitive(document, gesture, nextId);
 		case 'clip':
@@ -522,6 +554,11 @@ function transformObjects(
 		document: {
 			...document,
 			solids,
+			...(document.terrain && {
+				terrain: document.terrain.map((plane) =>
+					wanted.has(plane.id) ? { ...plane, pose: transformPose(plane.pose, transform) } : plane
+				),
+			}),
 			doodads: document.doodads.map((doodad) =>
 				wanted.has(doodad.id) ? { ...doodad, pose: transformPose(doodad.pose, transform) } : doodad
 			),
@@ -687,6 +724,14 @@ export function removeLevelTexture(document: LevelDocument, id: string): LevelDo
 	return {
 		...document,
 		textures: textures.filter((texture) => texture.id !== id),
+		...(document.terrain && {
+			terrain: document.terrain.map((plane) => {
+				const weights: [number, number][] = Object.entries(plane.surfaces ?? {})
+					.filter(([, surface]) => surface.textureId === id)
+					.map(([index]) => [Number(index), 1]);
+				return applyTerrainBrush(plane, { kind: 'texture', surface: null }, weights);
+			}),
+		}),
 		solids: document.solids.map((solid) => {
 			if (!solid.planes.some((plane) => plane.surface?.textureId === id)) return solid;
 			return {
@@ -747,12 +792,20 @@ export function duplicateObjects(
 		.filter((entity) => wanted.has(entity.id))
 		.map((entity) => ({ ...transformEntity(copyData(entity), move), id: nextId() }));
 
-	const selectIds = [...solids, ...doodads, ...entities].map((copy) => copy.id);
+	const terrain = (document.terrain ?? [])
+		.filter((plane) => wanted.has(plane.id))
+		.map((plane) => ({
+			...copyData(plane),
+			id: nextId(),
+			pose: transformPose(plane.pose, move),
+		}));
+	const selectIds = [...solids, ...doodads, ...entities, ...terrain].map((copy) => copy.id);
 	if (selectIds.length === 0) return null;
 	return {
 		document: {
 			...document,
 			solids: [...document.solids, ...solids],
+			...(terrain.length > 0 && { terrain: [...(document.terrain ?? []), ...terrain] }),
 			doodads: [...document.doodads, ...doodads],
 			entities: [...document.entities, ...entities],
 		},
@@ -809,14 +862,19 @@ export function deleteObjects(document: LevelDocument, ids: readonly string[]): 
 	const solids = document.solids.filter((entry) => !drop.has(entry.id));
 	const doodads = document.doodads.filter((entry) => !drop.has(entry.id));
 	const entities = document.entities.filter((entry) => !drop.has(entry.id));
+	const terrain = document.terrain?.filter((entry) => !drop.has(entry.id));
 	if (
 		solids.length === document.solids.length &&
+		terrain?.length === document.terrain?.length &&
 		doodads.length === document.doodads.length &&
 		entities.length === document.entities.length
 	) {
 		return null;
 	}
-	return { document: { ...document, solids, doodads, entities }, selectIds: [] };
+	return {
+		document: { ...document, solids, doodads, entities, ...(terrain && { terrain }) },
+		selectIds: [],
+	};
 }
 
 /** Resize the sector grid, 1 unit at the least. The selection passes through. */

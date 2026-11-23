@@ -22,7 +22,7 @@ import {
 } from '../components/level/level-state';
 import { followEntityPick, followLevelPick } from '../components/selection/selection-mode';
 import { setEntityCatalog } from '../components/toolbar/catalog-state';
-import { endToolAfterUse } from '../components/toolbar/toolbar-actions';
+import { armTerrainTool, endToolAfterUse } from '../components/toolbar/toolbar-actions';
 import { notifySceneOperation } from '../host/scene-operation-hook';
 
 export function applyEntitySelection(selection: EntitySelectionPayload): void {
@@ -77,6 +77,8 @@ export function applyLevelGesture(gesture: LevelGesture): void {
 	const kept = applyIncomingGesture(gesture);
 	if (!kept) return;
 	if (gesture.kind === 'primitive') endToolAfterUse('draw');
+	else if (gesture.kind === 'terrain-plane' && editorDebugState.tool === 'terrain-plane')
+		armTerrainTool('terrain-raise');
 	else if (PLACING_GESTURES.has(gesture.kind)) endToolAfterUse('place');
 	else if (gesture.kind === 'delete' || gesture.kind === 'element-delete')
 		endToolAfterUse('delete');

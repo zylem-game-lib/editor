@@ -10,7 +10,7 @@ export interface PanelsButtonProps {
 
 /** Opens and closes the panels window. On while that window is open. */
 export const PanelsButton: Component<PanelsButtonProps> = (props) => (
-	<ToolbarButton label="Panels" on={props.open} onClick={() => props.onToggle()}>
+	<ToolbarButton label="Panel" on={props.open} onClick={() => props.onToggle()}>
 		<PanelRight class="zylem-icon" />
 	</ToolbarButton>
 );

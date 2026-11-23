@@ -7,6 +7,7 @@
 import { createStore, reconcile } from 'solid-js/store';
 import { subscribe } from 'valtio/vanilla';
 import {
+	COMMON_TOOLBAR_ID,
 	createEmptyDockRegistry,
 	DOCK_SIDES,
 	type DockPanelId,
@@ -20,7 +21,6 @@ import {
 	removeFromZones,
 	repairDockRegistry,
 	TOOLBAR_PANEL_ID,
-	TOOLBAR_STRIP_THICKNESS,
 } from './common/dock-layout';
 import { type DebugTools, debugState } from './entities/entities-state';
 
@@ -72,9 +72,7 @@ interface PersistedState {
 	panelZOrder: string[];
 	docks: DockRegistry;
 	dockDefaultsApplied: boolean;
-	/** Set once the toolbar has been given a dock, so a later undock sticks. */
-	toolbarSeeded: boolean;
-	toolbarCollapsed: boolean;
+	commonToolbarPosition: { x: number; y: number } | null;
 	mainCollapsed: boolean;
 	/** Manual show or hide. A missing id follows the current mode. */
 	panelOverrides: Record<string, PanelOverride>;
@@ -140,8 +138,7 @@ export const [debugStore, setDebugStore] = createStore({
 	// Which panels are docked to which viewport edge, and how thick each edge is
 	docks: normalizeDockRegistry(persisted.docks),
 	dockDefaultsApplied: persisted.dockDefaultsApplied ?? false,
-	toolbarSeeded: persisted.toolbarSeeded ?? false,
-	toolbarCollapsed: persisted.toolbarCollapsed ?? false,
+	commonToolbarPosition: persisted.commonToolbarPosition ?? null,
 	mainCollapsed: persisted.mainCollapsed ?? false,
 	panelOverrides: sanitizePanelOverrides(persisted.panelOverrides),
 	// Drag-to-reattach state (not persisted)
@@ -161,8 +158,7 @@ const persistState = () => {
 		panelZOrder: debugStore.panelZOrder,
 		docks: debugStore.docks,
 		dockDefaultsApplied: debugStore.dockDefaultsApplied,
-		toolbarSeeded: debugStore.toolbarSeeded,
-		toolbarCollapsed: debugStore.toolbarCollapsed,
+		commonToolbarPosition: debugStore.commonToolbarPosition,
 		mainCollapsed: debugStore.mainCollapsed,
 		panelOverrides: debugStore.panelOverrides,
 	});
@@ -256,8 +252,8 @@ export const setOpenSections = (sections: string[]) => {
 	persistState();
 };
 
-export const setToolbarCollapsed = (collapsed: boolean) => {
-	setDebugStore('toolbarCollapsed', collapsed);
+export const setCommonToolbarPosition = (position: { x: number; y: number }) => {
+	setDebugStore('commonToolbarPosition', position);
 	persistState();
 };
 
@@ -305,6 +301,7 @@ export const dockPanelToSide = (panelId: DockPanelId, side: DockSide, index?: nu
 };
 
 export const undockPanelFromSides = (panelId: DockPanelId) => {
+	if (panelId === TOOLBAR_PANEL_ID) return;
 	if (!findDockedSide(debugStore.docks, panelId)) return;
 	setDebugStore('docks', removeFromZones(debugStore.docks, panelId));
 	persistState();
@@ -325,13 +322,6 @@ const BUILTIN_DOCK_DEFAULTS: EditorDockDefaults = {
 	single: ['console'],
 };
 
-/** Host docks keep their edges. A missing toolbar is added on top. */
-const withToolbarDock = (defaults: EditorDockDefaults): EditorDockDefaults => {
-	const placed = DOCK_SIDES.some((side) => defaults[side]?.includes(TOOLBAR_PANEL_ID));
-	if (placed) return defaults;
-	return { ...defaults, top: [TOOLBAR_PANEL_ID, ...(defaults.top ?? [])] };
-};
-
 /** A host that omits the main panel still gets it on the right. */
 const withMainDock = (defaults: EditorDockDefaults): EditorDockDefaults => {
 	const placed = DOCK_SIDES.some((side) => defaults[side]?.includes(MAIN_PANEL_ID));
@@ -339,48 +329,20 @@ const withMainDock = (defaults: EditorDockDefaults): EditorDockDefaults => {
 	return { ...defaults, right: [MAIN_PANEL_ID, ...(defaults.right ?? [])] };
 };
 
-/** A lone toolbar with no stored thickness starts at the button-strip size. */
-const withToolbarStripThickness = (docks: DockRegistry): DockRegistry => {
-	const side = findDockedSide(docks, TOOLBAR_PANEL_ID);
-	if (!side || docks[side].panels.length !== 1 || docks[side].thickness > 0) return docks;
-	return {
-		...docks,
-		[side]: { panels: docks[side].panels, thickness: TOOLBAR_STRIP_THICKNESS },
-	};
-};
-
-/**
- * Seed a host's preferred dock layout the first time the editor runs.
- *
- * Sections named here are pulled out of the accordion first, since only a
- * detached section can hold a dock slot. A section listed on an old edge is
- * repaired into `single`. Guarded by `dockDefaultsApplied` so a returning
- * user's own layout is never overwritten. The toolbar is always included: a
- * host that omits it gets the toolbar on top.
- */
 const hasSavedLayout = (): boolean => {
 	if (debugStore.panelPosition) return true;
 	if (Object.keys(debugStore.detachedPanels).length > 0) return true;
 	return DOCK_SIDES.some((side) => debugStore.docks[side].panels.length > 0);
 };
 
-export const applyDefaultDocks = (defaults: EditorDockDefaults | undefined) => {
-	if (debugStore.dockDefaultsApplied) return;
-
-	// A host that never passed defaults left `dockDefaultsApplied` false even
-	// after the user arranged windows. Replacing that registry would throw
-	// their layout away. The toolbar seed still runs afterwards.
-	if (!defaults && hasSavedLayout()) {
-		setDebugStore('dockDefaultsApplied', true);
-		persistState();
-		return;
-	}
-
-	const resolved = withMainDock(withToolbarDock(defaults ?? BUILTIN_DOCK_DEFAULTS));
+/** Detach sections listed by the host so they can occupy their initial dock. */
+const initialDockRegistry = (defaults: EditorDockDefaults): DockRegistry => {
+	const resolved = withMainDock(defaults);
 	let docks = createEmptyDockRegistry();
 
 	for (const side of DOCK_SIDES) {
 		for (const panelId of resolved[side] ?? []) {
+			if (panelId === COMMON_TOOLBAR_ID) continue;
 			if (panelId !== MAIN_PANEL_ID && panelId !== TOOLBAR_PANEL_ID && !isPanelDetached(panelId)) {
 				setDebugStore('detachedPanels', panelId, {
 					position: { x: 100, y: 100 },
@@ -396,31 +358,22 @@ export const applyDefaultDocks = (defaults: EditorDockDefaults | undefined) => {
 		}
 	}
 
-	// Repair after insert so a host `bottom: ['console']` lands in `single`
-	// without releasing a bottom toolbar the host also asked for.
-	setDebugStore('docks', withToolbarStripThickness(repairDockRegistry(docks)));
-	setDebugStore('dockDefaultsApplied', true);
-	setDebugStore('toolbarSeeded', true);
-	persistState();
+	return repairDockRegistry(docks);
 };
 
-/**
- * Give a saved layout a top toolbar once.
- *
- * Returning users predate the toolbar window, so their registry has no slot
- * for it. Docking it here does not move their other panels. The flag stops a
- * later undock from being put back on the next load.
- */
-export const seedToolbarDock = () => {
-	if (debugStore.toolbarSeeded) return;
-
-	if (!findDockedSide(debugStore.docks, TOOLBAR_PANEL_ID)) {
-		const docks = withToolbarStripThickness(
-			placeInDock(debugStore.docks, TOOLBAR_PANEL_ID, 'top').registry
-		);
-		setDebugStore('docks', docks);
+/** Restore the user's panel layout and reserve the top dock for options. */
+export const applyDefaultDocks = (defaults: EditorDockDefaults | undefined) => {
+	if (debugStore.dockDefaultsApplied) {
+		// Also handles earlier versions that saved the only toolbar floating.
+		dockPanelToSide(TOOLBAR_PANEL_ID, 'top');
+		return;
 	}
-	setDebugStore('toolbarSeeded', true);
+	const docks =
+		!defaults && hasSavedLayout()
+			? debugStore.docks
+			: initialDockRegistry(defaults ?? BUILTIN_DOCK_DEFAULTS);
+	setDebugStore('docks', placeInDock(docks, TOOLBAR_PANEL_ID, 'top').registry);
+	setDebugStore('dockDefaultsApplied', true);
 	persistState();
 };
 

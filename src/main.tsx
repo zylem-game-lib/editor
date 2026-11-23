@@ -31,9 +31,9 @@ editor.setAttribute('launcher-mode', 'floating');
 editor.setAttribute('enable-save', '');
 editor.addEventListener(EDITOR_SAVE_EVENT, (event) => {
 	const { save } = (event as CustomEvent<EditorSaveEventDetail>).detail;
-	const { solids, doodads, entities } = save.level;
+	const { solids, doodads, entities, terrain } = save.level;
 	printToConsole(
-		`Saved ${save.stage.entities.length} stage entities; level: ${solids.length} solids, ${doodads.length} doodads, ${entities.length} entities`
+		`Saved ${save.stage.entities.length} stage entities; level: ${solids.length} solids, ${terrain?.length ?? 0} terrain planes, ${doodads.length} doodads, ${entities.length} entities`
 	);
 });
 editor.style.display = 'block';

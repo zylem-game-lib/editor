@@ -6,8 +6,7 @@
  * shell. "Unsaved" means the scene history or the level document has moved off
  * the point the last save captured, so undoing back to it reads as saved again.
  *
- * Off until a host turns it on, so an embed that never listens does not get a
- * Save button that goes nowhere.
+ * The common toolbar keeps Save disabled until a host enables it.
  */
 
 import type { LevelDocument, SceneOperationPayload } from '@zylem/bridge';
@@ -64,7 +63,7 @@ export type SaveDispatcher = (save: EditorSave) => Promise<void>;
 export type SaveStatus = 'idle' | 'saving' | 'failed';
 
 export interface SaveState {
-	/** Whether a host listens for saves. Shows the Save button and claims Cmd/Ctrl+S. */
+	/** Whether a host listens for saves. Enables saving and claims Cmd/Ctrl+S. */
 	enabled: boolean;
 	/** Whether the scene or the level document has moved off the last save. */
 	dirty: boolean;

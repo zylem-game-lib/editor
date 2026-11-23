@@ -1,6 +1,7 @@
-import { Tooltip, WindowControls } from '@zylem/ui/components';
+import { WindowControls } from '@zylem/ui/components';
+import GripHorizontal from 'lucide-solid/icons/grip-horizontal';
 import { type Accessor, type Component, type JSX, Show } from 'solid-js';
-import type { DockPanelId, DockSide } from './dock-layout';
+import { COMMON_TOOLBAR_ID, type DockPanelId, type DockSide } from './dock-layout';
 import { dockSideFromWindow, toWindowDock, windowDockOptions } from './window-dock';
 
 export interface PanelChromeProps {
@@ -12,21 +13,19 @@ export interface PanelChromeProps {
 	onCollapse?: (() => void) | undefined;
 	onClose?: (() => void) | undefined;
 	onSettings?: (() => void) | undefined;
-	onRestoreSibling?: (() => void) | undefined;
-	restoreSiblingLabel?: string | undefined;
-	restoreSiblingIcon?: JSX.Element | undefined;
 	onDock: (side: DockSide | null) => void;
 	/** Registry id, so the dock switch only offers zones this window can use. */
 	panelId: DockPanelId;
-	onTitlePointerDown: (event: PointerEvent) => void;
+	onTitlePointerDown?: (event: PointerEvent) => void;
 	onChromeRef?: ((element: HTMLDivElement) => void) | undefined;
 	body: () => JSX.Element;
 }
 
 /** Title bar or inline strip, including the window controls. */
 export const PanelChrome: Component<PanelChromeProps> = (props) => {
-	// Free, the toolbar is two columns. A top or bottom dock stays one row.
+	// The common toolbar has a grab handle above its two columns.
 	const stacked = () => props.chrome === 'inline' && props.dockedSide() === null;
+	const dockOptions = windowDockOptions(props.panelId);
 
 	const headerControls = () => (
 		<div
@@ -34,33 +33,23 @@ export const PanelChrome: Component<PanelChromeProps> = (props) => {
 			// Free mode uses this block as the grab header. Buttons still
 			// decline the drag. A docked strip keeps the whole cluster still.
 			data-no-drag={stacked() ? undefined : ''}
+			onPointerDown={stacked() ? props.onTitlePointerDown : undefined}
 		>
-			<Show when={props.onRestoreSibling !== undefined}>
-				<span style={{ display: 'inline-flex', flex: 'none' }}>
-					<Tooltip content={props.restoreSiblingLabel ?? ''} placement="bottom">
-						<button
-							type="button"
-							class="zylem-window-control"
-							data-testid="restore-sibling"
-							aria-label={props.restoreSiblingLabel}
-							style={
-								props.restoreSiblingIcon ? undefined : { 'white-space': 'nowrap', width: 'auto' }
-							}
-							onClick={() => props.onRestoreSibling?.()}
-						>
-							{props.restoreSiblingIcon ?? props.restoreSiblingLabel}
-						</button>
-					</Tooltip>
-				</span>
+			<Show when={props.panelId === COMMON_TOOLBAR_ID}>
+				<GripHorizontal class="zylem-toolbar-grip" aria-hidden="true" />
 			</Show>
 			<WindowControls
 				dock={toWindowDock(props.dockedSide())}
-				dockOptions={windowDockOptions(props.panelId)}
-				onDock={(position) => {
-					const side = dockSideFromWindow(props.panelId, position);
-					if (position !== 'float' && side === null) return;
-					props.onDock(side);
-				}}
+				dockOptions={dockOptions}
+				onDock={
+					dockOptions.length
+						? (position) => {
+								const side = dockSideFromWindow(props.panelId, position);
+								if (position !== 'float' && side === null) return;
+								props.onDock(side);
+							}
+						: undefined
+				}
 				collapsed={props.isCollapsed()}
 				onCollapse={props.onCollapse}
 				onSettings={props.onSettings}
@@ -116,7 +105,7 @@ export const PanelChrome: Component<PanelChromeProps> = (props) => {
 					// on the far end. Free, the grid hugs the buttons.
 					width: !stacked() && props.dockedSide() ? '100%' : 'max-content',
 				}}
-				onPointerDown={props.onTitlePointerDown}
+				onPointerDown={stacked() ? undefined : props.onTitlePointerDown}
 			>
 				<Show when={stacked()}>{headerControls()}</Show>
 				<Show when={!props.isCollapsed()}>{props.body()}</Show>

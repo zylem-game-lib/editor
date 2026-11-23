@@ -4,6 +4,7 @@ import {
 	brushBounds,
 	compileBrush,
 	createSurface,
+	createTerrainPlane,
 	DEFAULT_DRAW_SHAPE,
 	DEFAULT_SECTOR_SIZE,
 	frameForPlane,
@@ -52,6 +53,64 @@ import {
 const GROUND = frameForPlane({ x: 0, y: 1, z: 0 }, 0);
 const TOP = 2;
 const RIGHT = 0;
+
+describe('terrain in the level document', () => {
+	it('saves a sculpted, textured and tagged plane and undoes each stroke independently', () => {
+		setLevelEditorActive(true);
+		applyIncomingGesture({ kind: 'terrain-plane', cells: 4, position: { x: 2, y: 0, z: 3 } });
+		const planeId = levelState.selectedIds[0]!;
+		const stroke = {
+			kind: 'terrain-stroke' as const,
+			planeId,
+			weights: [[0, 1]] as [number, number][],
+		};
+		applyIncomingGesture({ ...stroke, brush: { kind: 'sculpt', delta: -3 } });
+		const surface = createSurface('builtin:brick');
+		applyIncomingGesture({ ...stroke, brush: { kind: 'texture', surface } });
+		applyIncomingGesture({ ...stroke, brush: { kind: 'tag', tag: 'riverbed' } });
+		const saved = snapshotLevelDocument().document;
+		expect(saved.terrain![0]).toMatchObject({ surfaces: { 0: surface }, tags: { 0: 'riverbed' } });
+		expect(undoLevel()).toBe(true);
+		expect(levelState.document.terrain![0]!.tags?.[0]).toBeUndefined();
+		expect(levelState.document.terrain![0]!.heights[0]).toBe(-3);
+		expect(levelState.document.terrain![0]!.surfaces![0]).toEqual(surface);
+		expect(redoLevel()).toBe(true);
+		expect(snapshotLevelDocument().document).toEqual(saved);
+		loadLevelDocument(JSON.parse(JSON.stringify(saved)));
+		expect(levelHasUnsavedChanges()).toBe(false);
+		expect(snapshotLevelDocument().document).toEqual(saved);
+		applyIncomingGesture({ kind: 'terrain-plane', cells: 4, position: { x: 2, y: 4, z: 3 } });
+		expect(new Set(levelState.document.terrain!.map((p) => p.id)).size).toBe(2);
+	});
+
+	it('copies and removes planes through normal selection commands and clears removed images', () => {
+		const position = { x: 0, y: 0, z: 0 };
+		const surface = createSurface('tex-1');
+		const plane = {
+			...createTerrainPlane('lvl-1', position, 2),
+			surfaces: { 0: surface },
+			tags: { 0: 'ice' },
+		};
+		loadLevelDocument({
+			version: 2,
+			solids: [],
+			entities: [],
+			doodads: [],
+			terrain: [plane],
+			textures: [
+				{ id: 'tex-1', name: 'Ice', dataUrl: 'data:image/png;base64,AA', width: 8, height: 8 },
+			],
+		});
+		levelState.selectedIds = ['lvl-1'];
+		expect(duplicateLevelSelection({ x: 3, y: 0, z: 0 })).toBe(true);
+		expect(levelState.selectedIds).toEqual(['lvl-2']);
+		expect(levelState.document.terrain![1]!.pose.position?.x).toBe(3);
+		expect(deleteLevelSelection()).toBe(true);
+		expect(removeLevelTextureEntry('tex-1')).toBe(true);
+		expect(levelState.document.terrain![0]!.surfaces?.[0]).toBeUndefined();
+		expect(levelState.document.terrain![0]!.tags).toEqual({ 0: 'ice' });
+	});
+});
 
 beforeEach(() => {
 	resetLevelEditor();

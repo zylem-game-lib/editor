@@ -1,5 +1,11 @@
 import type { DockOption, DockPosition } from '@zylem/ui/components';
-import { allowedDockSides, type DockPanelId, type DockSide } from './dock-layout';
+import {
+	allowedDockSides,
+	COMMON_TOOLBAR_ID,
+	type DockPanelId,
+	type DockSide,
+	TOOLBAR_PANEL_ID,
+} from './dock-layout';
 
 const SIDE_LABELS = {
 	left: 'Left',
@@ -9,14 +15,11 @@ const SIDE_LABELS = {
 } as const satisfies Record<Exclude<DockSide, 'single'>, string>;
 
 /**
- * Rows for the window-control dock menu. A top or bottom strip returns
- * `undefined` so the control keeps its own Top, Float, Bottom menu. Any other
- * window lists the edges it can use. A section's full-width band is Bottom,
- * the same word the toolbar uses for that edge.
+ * Dock choices for movable windows. Neither toolbar has a dock menu.
  */
-export const windowDockOptions = (panelId: DockPanelId): readonly DockOption[] | undefined => {
+export const windowDockOptions = (panelId: DockPanelId): readonly DockOption[] => {
+	if (panelId === TOOLBAR_PANEL_ID || panelId === COMMON_TOOLBAR_ID) return [];
 	const sides = allowedDockSides(panelId);
-	if (sides.every((side) => side === 'top' || side === 'bottom')) return undefined;
 	const choices: DockOption[] = sides.map((side) =>
 		side === 'single' ? { id: 'bottom', label: 'Bottom' } : { id: side, label: SIDE_LABELS[side] }
 	);

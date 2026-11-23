@@ -19,6 +19,7 @@ export {
 // Dock layout geometry
 export {
 	allowedDockSides,
+	COMMON_TOOLBAR_ID,
 	clampThickness,
 	computeDockLayout,
 	DOCK_SIDES,
@@ -67,7 +68,7 @@ export {
 	MAIN_PANEL_ID,
 	reattachPanel,
 	reorderPanels,
-	seedToolbarDock,
+	setCommonToolbarPosition,
 	setDebugStore,
 	setDockThickness,
 	setDraggingPanel,
@@ -77,7 +78,6 @@ export {
 	setPanelPosition,
 	setPanelSize,
 	setToggleButtonPosition,
-	setToolbarCollapsed,
 	undockPanelFromSides,
 	updateDetachedPanelPosition,
 	updateDetachedPanelSize,

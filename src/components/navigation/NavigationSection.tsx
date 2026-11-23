@@ -1,5 +1,6 @@
 import {
 	DEFAULT_NAVIGATION_SETTINGS,
+	terrainTagColor,
 	type NavigationPath,
 	type NavigationSettings,
 	type NavigationStatus,
@@ -15,10 +16,14 @@ import {
 	NumberField,
 	PropertyList,
 	ToolGroup,
+	TextField,
 } from '@zylem/ui/components';
-import { type Component, For, Show } from 'solid-js';
+import { type Component, createMemo, For, Show } from 'solid-js';
 import { PropertyRow } from '../common/PropertyRow';
-import { levelStore } from '../level/level-state';
+import { levelStore, setTerrainTag } from '../level/level-state';
+import { TerrainBrushRadius } from '../level/TerrainBrushRadius';
+import { debugStore } from '../editor-store';
+import { toggleTerrainTool } from '../toolbar/toolbar-actions';
 import {
 	armNavigationTool,
 	bakeNavigation,
@@ -79,11 +84,64 @@ export const NavigationSection: Component = () => {
 	const state = () => navigationDisplayState(navigationStore, levelStore.document);
 	const path = () => PATH[navigationStore.pathStatus as NavigationPath['status']];
 	const selectedSolids = () =>
-		levelStore.document.solids.some((s) => levelStore.selectedIds.includes(s.id));
+		[...levelStore.document.solids, ...(levelStore.document.terrain ?? [])].some((s) =>
+			levelStore.selectedIds.includes(s.id)
+		);
+	const tags = createMemo(() =>
+		[
+			...new Set(
+				(levelStore.document.terrain ?? []).flatMap((plane) => Object.values(plane.tags ?? {}))
+			),
+		].sort()
+	);
 	const obstacles = () => levelStore.document.navigation?.obstacles ?? [];
 	const links = () => levelStore.document.navigation?.links ?? [];
 	return (
 		<div class="panel-content zylem-navigation">
+			<ToolGroup label="Terrain">
+				<Button
+					size="sm"
+					on={debugStore.tool === 'terrain-tag'}
+					onClick={() => toggleTerrainTool('terrain-tag')}
+				>
+					Paint terrain tags
+				</Button>
+			</ToolGroup>
+			<Show when={debugStore.tool === 'terrain-tag'}>
+				<PropertyList labelWidth="112px">
+					<PropertyRow label="Surface tag">
+						<TextField
+							aria-label="Surface tag"
+							value={levelStore.terrainBrush.tag ?? ''}
+							placeholder="Untagged"
+							onChange={setTerrainTag}
+						/>
+					</PropertyRow>
+					<TerrainBrushRadius />
+				</PropertyList>
+				<Show when={tags().length}>
+					<ToolGroup label="Painted tags">
+						<For each={tags()}>
+							{(tag) => (
+								<Button
+									size="sm"
+									on={levelStore.terrainBrush.tag === tag}
+									onClick={() => setTerrainTag(tag)}
+								>
+									<span aria-hidden="true" style={{ color: terrainTagColor(tag) }}>
+										●{' '}
+									</span>
+									{tag}
+								</Button>
+							)}
+						</For>
+					</ToolGroup>
+				</Show>
+				<Callout>
+					Drag over terrain to mark its surface. An empty tag erases. Each game defines what its
+					tags do.
+				</Callout>
+			</Show>
 			<PropertyList labelWidth="72px">
 				<PropertyRow label="Navmesh">
 					<span role="status" aria-label={`Navigation: ${BAKE[state()].label}`}>
@@ -202,8 +260,7 @@ export const NavigationSection: Component = () => {
 				</Button>
 			</ToolGroup>
 			<Callout>
-				The navmesh is baked from level solids. Doodads and gameplay markers are left out. Hidden
-				sectors still bake.
+				The navmesh uses level solids and sculpted terrain, including hidden sectors.
 			</Callout>
 			<Show
 				when={obstacles().length + links().length > 0}

@@ -7,8 +7,9 @@ import { withShortcut } from './toolbar-shortcuts';
 // Disabled with nothing to save, as Undo is with nothing to undo.
 export const SaveButton: Component = () => {
 	const label = () => {
+		if (!saveStore.enabled) return 'Save (unavailable in this host)';
 		if (saveStore.status === 'saving') return 'Saving…';
-		if (!saveStore.dirty) return 'No unsaved changes';
+		if (!saveStore.dirty) return 'Save (no unsaved changes)';
 		if (saveStore.status === 'failed') {
 			return withShortcut(`Save failed: ${saveStore.error}. Try again`, 'save');
 		}
@@ -18,7 +19,7 @@ export const SaveButton: Component = () => {
 	return (
 		<ToolbarButton
 			label={label()}
-			disabled={saveStore.status === 'saving' || !saveStore.dirty}
+			disabled={!saveStore.enabled || saveStore.status === 'saving' || !saveStore.dirty}
 			onClick={() => void requestSave()}
 		>
 			<Save class="zylem-icon" />

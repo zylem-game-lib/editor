@@ -54,7 +54,6 @@ import {
 	toggleDebug,
 	toggleElementMode,
 	toggleGrid,
-	toggleLevelEditor,
 	togglePlayback,
 	toggleShearTool,
 	toggleSnap,
@@ -64,6 +63,7 @@ import {
 } from '../../src/components/toolbar/toolbar-actions';
 import { setViewPreset, viewState } from '../../src/components/toolbar/view-state';
 import { transformState } from '../../src/components/transform/transform-state';
+import { toggleLevelEditor } from '../../src/dev/harness-modes';
 
 let sent: Array<{ type: string; payload: unknown }>;
 let stopCapture: Array<() => void> = [];

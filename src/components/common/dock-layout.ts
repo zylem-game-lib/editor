@@ -4,12 +4,10 @@
  * Every docked window's rect comes from one registry via `computeDockLayout`.
  * Three kinds of window share that registry, and each kind has its own zones:
  *
- * - The toolbar docks to the top or bottom edge, or floats.
+ * - The options toolbar owns the top edge. The common toolbar always floats.
  * - The main panel section docks to the left or right edge, or floats.
  * - One detached section docks to `single`, the full-width band above the
- *   bottom edge, or floats. Docking a section there releases a bottom toolbar
- *   so the band can take that space. Putting the toolbar back on the bottom
- *   leaves the section where it is, stacked above the strip.
+ *   bottom edge, or floats.
  *
  * This module is deliberately free of Solid and `window` so the geometry can
  * be unit tested directly.
@@ -17,10 +15,10 @@
 
 export type DockSide = 'left' | 'right' | 'top' | 'bottom' | 'single';
 
-/** `'toolbar'` is the tool strip, `'main'` is the panel section, anything else is a section id. */
+/** Each toolbar and the main panel have reserved ids. Detached sections use their section id. */
 export type DockPanelId = string;
 
-export type DockRole = 'toolbar' | 'main' | 'section';
+export type DockRole = 'toolbar' | 'common-toolbar' | 'main' | 'section';
 
 export interface DockZoneState {
 	/** The window in this zone. A zone holds one window; later entries are ignored. */
@@ -49,8 +47,9 @@ export interface DockRect {
 
 export const DOCK_SIDES: readonly DockSide[] = ['left', 'right', 'top', 'bottom', 'single'];
 
-/** The tool strip. It may occupy the top or bottom edge. */
+/** The existing toolbar slot now belongs to the top options toolbar. */
 export const TOOLBAR_PANEL_ID = 'toolbar';
+export const COMMON_TOOLBAR_ID = 'common-toolbar';
 
 /** The accordion of editor sections. It may occupy the left or right edge. */
 export const MAIN_PANEL_ID = 'main';
@@ -60,24 +59,27 @@ export const MAIN_PANEL_ID = 'main';
  * itself. A normal zone with no stored thickness uses a quarter of the
  * viewport; the toolbar must not.
  */
-export const TOOLBAR_STRIP_THICKNESS = 40;
+export const TOOLBAR_STRIP_THICKNESS = 60;
 
 /** Keeps at least a sliver of the game visible between opposing docks. */
 export const MIN_FREE_SPACE = 80;
 
 export const dockRole = (panelId: DockPanelId): DockRole => {
 	if (panelId === TOOLBAR_PANEL_ID) return 'toolbar';
+	if (panelId === COMMON_TOOLBAR_ID) return 'common-toolbar';
 	if (panelId === MAIN_PANEL_ID) return 'main';
 	return 'section';
 };
 
-const TOOLBAR_DOCK_SIDES: readonly DockSide[] = ['top', 'bottom'];
+const TOOLBAR_DOCK_SIDES: readonly DockSide[] = ['top'];
 const MAIN_DOCK_SIDES: readonly DockSide[] = ['left', 'right'];
 const SECTION_DOCK_SIDES: readonly DockSide[] = ['single'];
 
-/** Zones a window is allowed to occupy. Floating is always allowed and is not a zone. */
+/** Zones a window is allowed to occupy. */
 export const allowedDockSides = (panelId: DockPanelId): readonly DockSide[] => {
 	switch (dockRole(panelId)) {
+		case 'common-toolbar':
+			return [];
 		case 'toolbar':
 			return TOOLBAR_DOCK_SIDES;
 		case 'main':
@@ -159,9 +161,7 @@ const zoneOf = (registry: DockRegistry, panelId: DockPanelId): DockSide | null =
 
 /**
  * Moves windows that were saved under the old shared-edge rules onto a legal
- * zone. This does not release a bottom toolbar: a layout that already has both
- * a bottom toolbar and a section in `single` stays stacked. Release happens
- * only when a section is newly placed with `placeInDock`.
+ * zone. A saved toolbar on another edge moves to the top options dock.
  */
 export const repairDockRegistry = (registry: DockRegistry): DockRegistry => {
 	const next = createEmptyDockRegistry();
@@ -169,9 +169,8 @@ export const repairDockRegistry = (registry: DockRegistry): DockRegistry => {
 
 	const toolbarSide = zoneOf(registry, TOOLBAR_PANEL_ID);
 	if (toolbarSide) {
-		const side: DockSide = toolbarSide === 'top' || toolbarSide === 'bottom' ? toolbarSide : 'top';
-		next[side].panels = [TOOLBAR_PANEL_ID];
-		if (side === toolbarSide) next[side].thickness = registry[side].thickness;
+		next.top.panels = [TOOLBAR_PANEL_ID];
+		if (toolbarSide === 'top') next.top.thickness = registry.top.thickness;
 		claimed.add(TOOLBAR_PANEL_ID);
 	}
 
@@ -260,9 +259,7 @@ export interface DockPlacement {
 
 /**
  * Move `panelId` into `side`, or leave the registry untouched when that window
- * cannot use the zone. Each zone keeps one window. Placing a section in
- * `single` releases a bottom toolbar; placing the toolbar on the bottom does
- * not release the section.
+ * cannot use the zone. Each zone keeps one window.
  *
  * `index` is accepted so callers can share a signature with `insertIntoZone`.
  * Zones are not split, so the window always occupies the zone alone.
@@ -279,8 +276,7 @@ export const placeInDock = (
 	}
 
 	const alreadyAlone = registry[side].panels.length === 1 && registry[side].panels[0] === panelId;
-	const releasesToolbar = side === 'single' && registry.bottom.panels.includes(TOOLBAR_PANEL_ID);
-	if (alreadyAlone && !releasesToolbar) {
+	if (alreadyAlone) {
 		return { registry, evicted: [] };
 	}
 
@@ -293,17 +289,6 @@ export const placeInDock = (
 		...next,
 		[side]: { panels: [panelId], thickness: next[side].thickness },
 	};
-
-	if (side === 'single' && next.bottom.panels.includes(TOOLBAR_PANEL_ID)) {
-		evicted.push(TOOLBAR_PANEL_ID);
-		next = {
-			...next,
-			bottom: {
-				panels: next.bottom.panels.filter((id) => id !== TOOLBAR_PANEL_ID),
-				thickness: next.bottom.thickness,
-			},
-		};
-	}
 
 	return { registry: next, evicted };
 };

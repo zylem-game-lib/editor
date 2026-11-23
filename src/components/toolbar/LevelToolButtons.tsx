@@ -1,6 +1,9 @@
 import type { BrushShape } from '@zylem/bridge';
 import { ToolbarButton, ToolbarDropdownMenu } from '@zylem/ui/components';
 import Box from 'lucide-solid/icons/box';
+import ArrowDownToLine from 'lucide-solid/icons/arrow-down-to-line';
+import ArrowUpFromLine from 'lucide-solid/icons/arrow-up-from-line';
+import Grid2x2Plus from 'lucide-solid/icons/grid-2x2-plus';
 import Circle from 'lucide-solid/icons/circle';
 import Copy from 'lucide-solid/icons/copy';
 import Crosshair from 'lucide-solid/icons/crosshair';
@@ -13,17 +16,11 @@ import SplinePointer from 'lucide-solid/icons/spline-pointer';
 import Square from 'lucide-solid/icons/square';
 import SquareDashed from 'lucide-solid/icons/square-dashed';
 import Torus from 'lucide-solid/icons/torus';
-import Trash from 'lucide-solid/icons/trash';
 import UnfoldHorizontal from 'lucide-solid/icons/unfold-horizontal';
 import { type Component, createSignal, type JSX } from 'solid-js';
 import { debugStore } from '..';
 import { debugState } from '../entities/entities-state';
-import {
-	deleteLevelSelection,
-	levelState,
-	levelStore,
-	subdivideLevelSelection,
-} from '../level/level-state';
+import { levelState, levelStore, subdivideLevelSelection } from '../level/level-state';
 import {
 	canClip,
 	canShear,
@@ -33,6 +30,7 @@ import {
 } from './level-tool-state';
 import {
 	armBrushShape,
+	armTerrainTool,
 	armSpawnTool,
 	armTriggerTool,
 	duplicateSelection,
@@ -42,6 +40,7 @@ import {
 	toggleClipTool,
 	toggleElementMode,
 	toggleShearTool,
+	toggleTerrainTool,
 } from './toolbar-actions';
 import { type ToolbarShortcutId, withShortcut } from './toolbar-shortcuts';
 
@@ -50,16 +49,16 @@ const MESH_SHAPES: ReadonlyArray<{
 	label: string;
 	icon: Component<{ class?: string }>;
 }> = [
-	{ id: 'box', label: 'Box', icon: Box },
-	{ id: 'wedge', label: withShortcut('Wedge. Turn it', 'turnWedge'), icon: Pyramid },
-	{ id: 'cylinder', label: 'Cylinder', icon: Cylinder },
-	{ id: 'arch', label: 'Arch', icon: Torus },
+	{ id: 'box', label: 'Add box brush', icon: Box },
+	{ id: 'wedge', label: withShortcut('Add wedge brush. Turn it', 'turnWedge'), icon: Pyramid },
+	{ id: 'cylinder', label: 'Add cylinder brush', icon: Cylinder },
+	{ id: 'arch', label: 'Add arch brush', icon: Torus },
 ];
 
 const TRIGGER_SHAPES = [
-	{ id: 'box', label: 'Box', icon: SquareDashed },
-	{ id: 'sphere', label: 'Sphere', icon: Circle },
-	{ id: 'cylinder', label: 'Cylinder', icon: Cylinder },
+	{ id: 'box', label: 'Add box trigger', icon: SquareDashed },
+	{ id: 'sphere', label: 'Sphere trigger', icon: Circle },
+	{ id: 'cylinder', label: 'Cylinder trigger', icon: Cylinder },
 ] as const;
 
 const [triggerShape, setTriggerShape] = createSignal<(typeof TRIGGER_SHAPES)[number]['id']>('box');
@@ -80,6 +79,28 @@ export const MeshBrushMenu: Component = () => (
 		}}
 	/>
 );
+
+const PLANE_TOOLS = [
+	{ id: 'terrain-plane', label: 'Add terrain plane', icon: Grid2x2Plus },
+	{ id: 'terrain-raise', label: 'Raise terrain', icon: ArrowUpFromLine },
+	{ id: 'terrain-lower', label: 'Lower terrain', icon: ArrowDownToLine },
+] as const;
+
+export const TerrainPlaneMenu: Component = () => {
+	const active = () => PLANE_TOOLS.find((item) => item.id === debugStore.tool);
+	return (
+		<ToolbarDropdownMenu
+			items={PLANE_TOOLS}
+			value={active()?.id ?? 'terrain-plane'}
+			selected={!!active()}
+			onAction={() => toggleTerrainTool(active()?.id ?? 'terrain-plane')}
+			onChange={(id) => {
+				const item = PLANE_TOOLS.find((entry) => entry.id === id);
+				if (item) armTerrainTool(item.id);
+			}}
+		/>
+	);
+};
 
 /** Split the selected brushes. */
 export const ClipBrushButton: Component = () => (
@@ -170,22 +191,10 @@ export const DuplicateSelectionButton: Component = () => (
 	</ToolbarButton>
 );
 
-/** Remove the whole level selection in one undo step. */
-export const DeleteSelectionButton: Component = () => (
-	<ToolbarButton
-		label="Delete the selection"
-		danger
-		disabled={levelStore.selectedIds.length === 0}
-		onClick={() => deleteLevelSelection()}
-	>
-		<Trash class="zylem-icon" />
-	</ToolbarButton>
-);
-
 /** Place a player, enemy, or item marker. The kind is edited in the level panel. */
 export const AddSpawnButton: Component = () => (
 	<ToolbarButton
-		label="Spawn point"
+		label="Add spawn point"
 		selected={debugStore.tool === 'add' && levelStore.placement?.kind === 'spawn'}
 		onClick={() => armSpawnTool()}
 	>

@@ -21,7 +21,7 @@ import {
 	sendPlayback,
 	sendTool,
 } from '../../bridge/editor-bridge';
-import { debugStore, setDebugStore } from '../editor-store';
+import { debugStore, setDebugStore, setOpenSections } from '../editor-store';
 import {
 	type DebugTools,
 	debugState,
@@ -38,9 +38,8 @@ import {
 	setLevelElementMode,
 	setLevelPlacement,
 	syncLevelDocument,
-	toggleLevelEditor as toggleLevelMode,
 } from '../level/level-state';
-import { resetNavigationTool } from '../navigation/navigation-state';
+import { openNavigation, resetNavigationTool } from '../navigation/navigation-state';
 import { stageState } from '../stages/stage-state';
 import { openTexturing, publishBrush } from '../texturing/texturing-state';
 import { setGridVisible, setSnapEnabled, transformState } from '../transform/transform-state';
@@ -281,6 +280,25 @@ export function armBrushShape(shape: BrushShape): void {
 	armSolidTool('brush');
 }
 
+export type TerrainTool = Extract<DebugTools, `terrain-${string}`>;
+
+export function armTerrainTool(tool: TerrainTool): void {
+	if (tool === 'terrain-tag') {
+		openNavigation();
+		levelState.activeLayer = 'entity';
+	} else {
+		setOpenSections([...new Set([...debugStore.openSections, 'level'])]);
+		levelState.activeLayer = 'solid';
+	}
+	setLevelElementMode('object');
+	activateTool(tool);
+}
+
+export function toggleTerrainTool(tool: TerrainTool): void {
+	if (debugState.tool === tool) activateTool('none');
+	else armTerrainTool(tool);
+}
+
 /** The Brush face: arm the brush with the current shape, or disarm it. */
 export function toggleBrushTool(): void {
 	if (debugState.tool === 'brush') activateTool('none');
@@ -406,33 +424,6 @@ export function armTriggerTool(): void {
 	setDebugTool('add');
 	sendTool('add');
 	setLevelPlacement({ kind: 'trigger', size: { x: 2, y: 2, z: 2 } });
-}
-
-/**
- * Enter or leave level mode.
- *
- * Entering shows the saved document with nothing armed. Leaving drops the
- * preview and leaves the stage's own entities in place. A level tool left
- * armed is returned to Select so the next click cannot spawn into the live
- * stage.
- */
-export function toggleLevelEditor(): void {
-	if (!levelState.active) {
-		resetLevelTools();
-		toggleLevelMode();
-		return;
-	}
-	toggleLevelMode();
-	const tool = debugState.tool;
-	if (
-		tool === 'add' ||
-		tool === 'brush' ||
-		tool === 'clip' ||
-		tool === 'shear' ||
-		tool === 'paint'
-	) {
-		activateTool('select');
-	}
 }
 
 /** Pause or resume the simulation, in the editor and the game. */

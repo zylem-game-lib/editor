@@ -6,10 +6,7 @@
  * @zylem/ui now, so only the glyph sizing for game-supplied icons is left here.
  */
 export const addPaletteCSS = `
-/*
- * The toolbar is its own window: one row on a top or bottom dock. Free, a
- * grab header of window controls sits above two columns of tool buttons.
- */
+/* Options stay in a scrollable top row. Common tools float in two columns. */
 .zylem-toolbar {
 	flex-wrap: nowrap;
 	width: max-content;
@@ -60,7 +57,8 @@ export const addPaletteCSS = `
 	align-items: center;
 	gap: 10px;
 	width: max-content;
-	max-height: calc(100vh - 24px);
+	max-height: calc(100dvh - var(--zylem-options-height) - 8px);
+	touch-action: pan-y;
 	min-height: 0;
 	overflow-x: hidden;
 	overflow-y: auto;
@@ -86,6 +84,7 @@ export const addPaletteCSS = `
 	padding: 2px 0 8px;
 	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 	cursor: grab;
+	touch-action: none;
 }
 
 .zylem-chrome-inline--column .floating-panel-controls:active {
@@ -103,11 +102,87 @@ export const addPaletteCSS = `
 	grid-column: 1 / -1;
 }
 
-/* Keeps the gizmo buttons together when the toolbar wraps. */
-.zylem-toolbar-transforms {
-	display: inline-flex;
-	align-items: center;
-	gap: inherit;
+/* The dock follows its measured row height, including a narrow viewport's scrollbar. */
+[data-panel-id="toolbar"] {
+	box-sizing: border-box;
+	border: 0;
+}
+[data-panel-id="toolbar"] .zylem-chrome-inline {
+	cursor: default;
+	touch-action: auto;
+}
+.zylem-options-toolbar {
+	flex: 1;
+	min-width: 0;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+}
+.zylem-options-toolbar > * {
+	flex-shrink: 0;
+}
+.zylem-chrome-inline .floating-panel-controls:empty {
+	display: none;
+}
+.zylem-toolbar-grip {
+	width: 24px;
+	height: 14px;
+	color: var(--zylem-color-text);
+	opacity: 0.7;
+}
+
+/* Both surfaces draw from the UI theme's shade scales. Its yellow scale is gold. */
+.zylem-mode-white {
+	--zylem-mode-light: var(--zylem-shade-white-100);
+	--zylem-mode-base: var(--zylem-shade-white-500);
+	--zylem-mode-dark: var(--zylem-shade-white-900);
+	--zylem-mode-ink: var(--zylem-shade-black-900);
+}
+.zylem-mode-brown {
+	--zylem-mode-light: var(--zylem-shade-brown-100);
+	--zylem-mode-base: var(--zylem-shade-brown-500);
+	--zylem-mode-dark: var(--zylem-shade-brown-900);
+}
+.zylem-mode-gold {
+	--zylem-mode-light: var(--zylem-shade-yellow-100);
+	--zylem-mode-base: var(--zylem-shade-yellow-500);
+	--zylem-mode-dark: var(--zylem-shade-yellow-900);
+	--zylem-mode-ink: var(--zylem-shade-black-900);
+}
+.zylem-mode-red {
+	--zylem-mode-light: var(--zylem-shade-red-100);
+	--zylem-mode-base: var(--zylem-shade-red-500);
+	--zylem-mode-dark: var(--zylem-shade-red-900);
+}
+.zylem-mode-purple {
+	--zylem-mode-light: var(--zylem-shade-purple-100);
+	--zylem-mode-base: var(--zylem-shade-purple-500);
+	--zylem-mode-dark: var(--zylem-shade-purple-900);
+}
+:is(.zylem-mode-white, .zylem-mode-brown, .zylem-mode-gold, .zylem-mode-red, .zylem-mode-purple) {
+	--zylem-toolbar-rail: linear-gradient(180deg, color-mix(in srgb, var(--zylem-mode-base) 52%, transparent), var(--zylem-mode-dark));
+	--zylem-toolbar-border: var(--zylem-mode-base);
+	--zylem-toolbar-separator: var(--zylem-mode-light);
+	--zylem-toolbar-button-border: color-mix(in srgb, var(--zylem-mode-light) 65%, var(--zylem-mode-base));
+	--zylem-toolbar-button-glass: linear-gradient(180deg, color-mix(in srgb, var(--zylem-mode-light) 52%, var(--zylem-mode-base)), var(--zylem-mode-base) 48%, var(--zylem-mode-dark));
+	--zylem-toolbar-button-glass-hover: linear-gradient(180deg, var(--zylem-mode-light), var(--zylem-mode-base) 65%, var(--zylem-mode-dark));
+	--zylem-toolbar-button-text: var(--zylem-mode-ink, white);
+	--zylem-toolbar-button-text-shadow: none;
+	--zylem-toolbar-glow: 0 0 10px var(--zylem-mode-base);
+}
+
+/* A pressed rim stays distinguishable even on the white mesh tools. */
+.zylem-common-toolbar .zylem-mode-button[aria-pressed="true"],
+.zylem-options-toolbar:not(.zylem-mode-primary, .zylem-mode-black) .zylem-toolbar-btn:is([data-on], [data-selected], [data-danger]) {
+	color: var(--zylem-toolbar-button-text);
+	border-color: var(--zylem-mode-light);
+	background: var(--zylem-toolbar-button-glass-hover);
+	text-shadow: none;
+	box-shadow: inset 0 0 0 2px var(--zylem-mode-dark), inset 0 -4px 0 var(--zylem-mode-light);
+}
+.zylem-mode-button:focus-visible,
+.zylem-options-toolbar .zylem-toolbar-btn:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 1px;
 }
 
 .zylem-add-tool {

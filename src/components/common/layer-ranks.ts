@@ -18,6 +18,8 @@ export const PANEL_RANK = {
 	 * own rank instead, since they can already be above this.
 	 */
 	mainDockPreview: 4,
+	/** Both toolbars stay reachable above the editor's panel windows. */
+	toolbar: 899,
 	/**
 	 * The ghost that follows the cursor while a section is being torn out. Above
 	 * every panel, including the one it came from, but still page furniture, so it

@@ -11,6 +11,7 @@ import {
 } from '@zylem/ui/components';
 import { type Component, createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { PropertyRow } from '../common/PropertyRow';
+import { TerrainBrushRadius } from '../level/TerrainBrushRadius';
 import { debugStore } from '../editor-store';
 import { levelStore } from '../level/level-state';
 import { togglePaintTool } from '../toolbar/toolbar-actions';
@@ -129,7 +130,9 @@ export const TexturingSection: Component = () => {
 	const hasTarget = () => {
 		const faces = levelStore.selectedElements.some((element) => element.kind === 'face');
 		if (levelStore.elementMode === 'face' && faces) return true;
-		return levelStore.document.solids.some((solid) => levelStore.selectedIds.includes(solid.id));
+		return [...levelStore.document.solids, ...(levelStore.document.terrain ?? [])].some((entry) =>
+			levelStore.selectedIds.includes(entry.id)
+		);
 	};
 	const brushName = () => {
 		const id = brush();
@@ -216,6 +219,9 @@ export const TexturingSection: Component = () => {
 			</Show>
 
 			<PropertyList labelWidth="96px">
+				<Show when={levelStore.document.terrain?.length}>
+					<TerrainBrushRadius />
+				</Show>
 				<PropertyRow label="Scale U" valueClass="zylem-level-field">
 					<NumberField
 						aria-label="Scale U, in units a tile"
@@ -277,9 +283,8 @@ export const TexturingSection: Component = () => {
 			</ToolGroup>
 			<Show when={armed()}>
 				<Callout>
-					Click a face to {brush() ? 'paint it' : 'take its texture off'}. Drag to cover every face
-					the pointer crosses. Shift-click covers the whole solid. Press Escape to put the brush
-					down.
+					Drag on terrain to {brush() ? 'paint the texture' : 'erase the texture'} within the brush
+					radius. On a solid, drag across faces or Shift-click to cover the whole solid.
 				</Callout>
 			</Show>
 		</div>

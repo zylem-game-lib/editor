@@ -1,3 +1,4 @@
+export type { LevelDocument } from '@zylem/bridge';
 export {
 	bridgeChannel,
 	connectEditorBridge,
@@ -26,6 +27,7 @@ export type {
 	EditorDockDefaults,
 } from './components';
 export {
+	COMMON_TOOLBAR_ID,
 	computeDockLayout,
 	DOCK_SIDES,
 	debugState,
@@ -62,7 +64,12 @@ export {
 	loadLevelDocument,
 	snapshotLevelDocument,
 } from './components/level/level-state';
-export type { LevelDocument } from '@zylem/bridge';
+export {
+	armNavigationTool,
+	bakeNavigation,
+	setNavigationSetting,
+	setNavigationVisible,
+} from './components/navigation/navigation-state';
 // Saving. A host turns it on with `enableSave` and listens for EDITOR_SAVE_EVENT.
 export {
 	EDITOR_SAVE_EVENT,
@@ -128,6 +135,11 @@ export {
 	transformState,
 } from './components/transform/transform-state';
 export {
+	HARNESS_MODES,
+	type HarnessModeApplyOptions,
+	type HarnessModeId,
+} from './dev/harness-modes';
+export {
 	attachEditorStateBridge,
 	dispatchEditorUpdate,
 	dispatchToEditor,
@@ -149,15 +161,3 @@ export {
 	registerZylemEditor,
 	ZylemEditorElement,
 } from './web-components/zylem-editor';
-export {
-	type HarnessModeApplyOptions,
-	type HarnessModeId,
-	HARNESS_MODES,
-} from './dev/harness-modes';
-
-export {
-	bakeNavigation,
-	armNavigationTool,
-	setNavigationSetting,
-	setNavigationVisible,
-} from './components/navigation/navigation-state';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	allowedDockSides,
+	COMMON_TOOLBAR_ID,
 	clampThickness,
 	computeDockLayout,
 	createEmptyDockRegistry,
@@ -68,7 +69,8 @@ describe('zone membership', () => {
 
 describe('allowed docks', () => {
 	it('gives each kind of window its own zones', () => {
-		expect(allowedDockSides(TOOLBAR_PANEL_ID)).toEqual(['top', 'bottom']);
+		expect(allowedDockSides(TOOLBAR_PANEL_ID)).toEqual(['top']);
+		expect(allowedDockSides(COMMON_TOOLBAR_ID)).toEqual([]);
 		expect(allowedDockSides(MAIN_PANEL_ID)).toEqual(['left', 'right']);
 		expect(allowedDockSides('console')).toEqual(['single']);
 	});
@@ -82,33 +84,22 @@ describe('placeInDock', () => {
 		expect(placeInDock(registry, 'console', 'left').registry).toBe(registry);
 	});
 
-	it('releases a bottom toolbar when a section takes the band', () => {
+	it('keeps the options dock on top and the common toolbar floating when a section docks', () => {
 		const registry = registryOf([
-			['bottom', [TOOLBAR_PANEL_ID], 40],
+			['top', [TOOLBAR_PANEL_ID], 40],
 			['right', [MAIN_PANEL_ID], 300],
 		]);
 		const placement = placeInDock(registry, 'console', 'single');
-		expect(placement.evicted).toEqual([TOOLBAR_PANEL_ID]);
-		expect(findDockedSide(placement.registry, TOOLBAR_PANEL_ID)).toBeNull();
-		expect(placement.registry.single.panels).toEqual(['console']);
+		expect(placement.evicted).toEqual([]);
+		expect(findDockedSide(placement.registry, TOOLBAR_PANEL_ID)).toBe('top');
 		expect(findDockedSide(placement.registry, MAIN_PANEL_ID)).toBe('right');
-		expect(placement.registry.bottom.thickness).toBe(40);
-	});
-
-	it('stacks the toolbar under the band when it is docked back to the bottom', () => {
-		const released = placeInDock(
-			registryOf([['bottom', [TOOLBAR_PANEL_ID], 40]]),
-			'console',
-			'single'
+		expect(placement.registry.single.panels).toEqual(['console']);
+		expect(placeInDock(placement.registry, COMMON_TOOLBAR_ID, 'single').registry).toBe(
+			placement.registry
 		);
-		const stacked = placeInDock(released.registry, TOOLBAR_PANEL_ID, 'bottom');
-		expect(stacked.evicted).toEqual([]);
-		expect(findDockedSide(stacked.registry, TOOLBAR_PANEL_ID)).toBe('bottom');
-		expect(findDockedSide(stacked.registry, 'console')).toBe('single');
-
-		const layout = computeDockLayout(stacked.registry, viewport);
-		expect(layout.console).toEqual({ x: 0, y: 560, width: 1000, height: 200 });
-		expect(layout[TOOLBAR_PANEL_ID]).toEqual({ x: 0, y: 760, width: 1000, height: 40 });
+		expect(placeInDock(placement.registry, TOOLBAR_PANEL_ID, 'bottom').registry).toBe(
+			placement.registry
+		);
 	});
 
 	it('replaces the section already in the band', () => {
@@ -121,8 +112,8 @@ describe('placeInDock', () => {
 	});
 
 	it('leaves the registry untouched when the window is already alone there', () => {
-		const registry = registryOf([['bottom', [TOOLBAR_PANEL_ID], 40]]);
-		const placement = placeInDock(registry, TOOLBAR_PANEL_ID, 'bottom');
+		const registry = registryOf([['top', [TOOLBAR_PANEL_ID], 40]]);
+		const placement = placeInDock(registry, TOOLBAR_PANEL_ID, 'top');
 		expect(placement.registry).toBe(registry);
 		expect(placement.evicted).toEqual([]);
 	});
@@ -289,7 +280,8 @@ describe('dockSideAtPointer', () => {
 		expect(dockSideAtPointer(MAIN_PANEL_ID, { x: 10, y: 400 }, viewport)).toBe('left');
 		expect(dockSideAtPointer(MAIN_PANEL_ID, { x: 990, y: 400 }, viewport)).toBe('right');
 		expect(dockSideAtPointer(TOOLBAR_PANEL_ID, { x: 500, y: 4 }, viewport)).toBe('top');
-		expect(dockSideAtPointer(TOOLBAR_PANEL_ID, { x: 500, y: 796 }, viewport)).toBe('bottom');
+		expect(dockSideAtPointer(TOOLBAR_PANEL_ID, { x: 500, y: 796 }, viewport)).toBeNull();
+		expect(dockSideAtPointer(COMMON_TOOLBAR_ID, { x: 500, y: 4 }, viewport)).toBeNull();
 	});
 
 	it('reaches the single band through the bottom edge', () => {
@@ -317,8 +309,8 @@ describe('dockSideAtPointer', () => {
 });
 
 describe('previewDockRect', () => {
-	it('shows the band after a bottom toolbar has been released', () => {
-		const registry = registryOf([['bottom', [TOOLBAR_PANEL_ID], 40]]);
+	it('shows the band below a top options toolbar', () => {
+		const registry = registryOf([['top', [TOOLBAR_PANEL_ID], 40]]);
 		expect(previewDockRect(registry, 'console', 'single', 0, viewport)).toEqual({
 			x: 0,
 			y: 600,
@@ -327,14 +319,10 @@ describe('previewDockRect', () => {
 		});
 	});
 
-	it('shows the slot under the band when the toolbar returns to the bottom', () => {
+	it('offers no drop preview for either toolbar at the bottom', () => {
 		const registry = registryOf([['single', ['console'], 200]]);
-		expect(previewDockRect(registry, TOOLBAR_PANEL_ID, 'bottom', 0, viewport)).toEqual({
-			x: 0,
-			y: 760,
-			width: 1000,
-			height: TOOLBAR_STRIP_THICKNESS,
-		});
+		expect(previewDockRect(registry, TOOLBAR_PANEL_ID, 'bottom', 0, viewport)).toBeNull();
+		expect(previewDockRect(registry, COMMON_TOOLBAR_ID, 'bottom', 0, viewport)).toBeNull();
 	});
 
 	it('does not mutate the registry it previews', () => {
@@ -410,21 +398,22 @@ describe('normalizeDockRegistry', () => {
 		expect(registry.single).toEqual({ panels: ['console'], thickness: 220 });
 	});
 
-	it('keeps a saved bottom toolbar stacked with a section', () => {
+	it('moves a saved bottom toolbar to the top and preserves the section band', () => {
 		const registry = normalizeDockRegistry({
 			bottom: { panels: [TOOLBAR_PANEL_ID], thickness: 40 },
 			single: { panels: ['console'], thickness: 200 },
 		});
-		expect(registry.bottom).toEqual({ panels: [TOOLBAR_PANEL_ID], thickness: 40 });
+		expect(registry.bottom.panels).toEqual([]);
+		expect(registry.top.panels).toEqual([TOOLBAR_PANEL_ID]);
 		expect(registry.single).toEqual({ panels: ['console'], thickness: 200 });
 	});
 
-	it('splits a shared bottom edge into a stack instead of releasing the toolbar', () => {
+	it('restores the section height from a shared bottom edge and pins options on top', () => {
 		const registry = normalizeDockRegistry({
 			bottom: { panels: [TOOLBAR_PANEL_ID, 'console'], thickness: 180 },
 		});
-		expect(registry.bottom.panels).toEqual([TOOLBAR_PANEL_ID]);
-		expect(registry.bottom.thickness).toBe(180);
+		expect(registry.bottom.panels).toEqual([]);
+		expect(registry.top.panels).toEqual([TOOLBAR_PANEL_ID]);
 		expect(registry.single).toEqual({ panels: ['console'], thickness: 180 });
 	});
 

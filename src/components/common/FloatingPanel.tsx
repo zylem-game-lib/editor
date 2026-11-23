@@ -9,7 +9,7 @@ import {
 	untrack,
 } from 'solid-js';
 import { debugStore, MAIN_PANEL_ID, setDockThickness } from '../editor-store';
-import { isHorizontalSide } from './dock-layout';
+import { COMMON_TOOLBAR_ID, isHorizontalSide, TOOLBAR_PANEL_ID } from './dock-layout';
 import type { DockRequest, FloatingPanelBody, FloatingPanelProps } from './floating-panel-types';
 import { PANEL_RANK } from './layer-ranks';
 import { PanelChrome } from './PanelChrome';
@@ -25,8 +25,13 @@ export type { DockRequest, FloatingPanelBody, FloatingPanelProps };
  * Dragging it to a viewport edge docks it; see `panel-docking`.
  */
 export const FloatingPanel: Component<FloatingPanelProps> = (props) => {
-	const layer = useLayer('panel', PANEL_RANK.mainPanel);
 	const panelId = props.panelId ?? MAIN_PANEL_ID;
+	const layer = useLayer(
+		'panel',
+		panelId === COMMON_TOOLBAR_ID || panelId === TOOLBAR_PANEL_ID
+			? PANEL_RANK.toolbar
+			: PANEL_RANK.mainPanel
+	);
 	const minSize = props.minSize ?? { width: 300, height: 200 };
 	const initialPanelSize = props.initialSize ?? { width: 460, height: 600 };
 	const chrome = () => props.chrome ?? 'bar';
@@ -56,7 +61,6 @@ export const FloatingPanel: Component<FloatingPanelProps> = (props) => {
 		panelRef: () => panelRef,
 		onPositionCommit: (nextPosition) => props.onMove?.(nextPosition),
 		onSizeCommit: (nextSize) => props.onResize?.(nextSize),
-		hugContent: !!props.hugContent,
 	});
 
 	const pointer = createPanelPointer({
@@ -129,6 +133,7 @@ export const FloatingPanel: Component<FloatingPanelProps> = (props) => {
 	return (
 		<section
 			class="floating-panel"
+			data-panel-id={panelId}
 			ref={panelRef}
 			aria-label={props.label ?? props.title ?? 'Panel'}
 			style={{
@@ -158,12 +163,11 @@ export const FloatingPanel: Component<FloatingPanelProps> = (props) => {
 				onCollapse={props.collapsible ? toggleCollapse : undefined}
 				onClose={props.onClose}
 				onSettings={props.onSettings}
-				onRestoreSibling={props.onRestoreSibling}
-				restoreSiblingLabel={props.restoreSiblingLabel}
-				restoreSiblingIcon={props.restoreSiblingIcon}
 				panelId={panelId}
 				onDock={(side) => docking.dockTo(side)}
-				onTitlePointerDown={pointer.handleTitleBarPointerDown}
+				onTitlePointerDown={
+					panelId === TOOLBAR_PANEL_ID ? undefined : pointer.handleTitleBarPointerDown
+				}
 				onChromeRef={(element) => {
 					chromeRef = element;
 				}}

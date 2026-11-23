@@ -110,10 +110,10 @@ export interface ZylemEditorConfig {
 	 */
 	enableToolbarShortcuts?: boolean;
 	/**
-	 * Whether the toolbar shows Save and Cmd/Ctrl+S saves. Each save fires
+	 * Whether the common toolbar's Save button and Cmd/Ctrl+S can save. Each save fires
 	 * `zylem-editor-save` (`EDITOR_SAVE_EVENT`) on this element with the stage
 	 * and level document; the host stores them. Also set by the `enable-save`
-	 * attribute. Off by default, so a host that never listens shows no Save.
+	 * attribute. Off by default. The button stays visible while disabled.
 	 * @default false
 	 */
 	enableSave?: boolean;
@@ -380,7 +380,7 @@ export class ZylemEditorElement extends HTMLElement {
 		this.controller?.togglePanel();
 	}
 
-	/** Whether either editor window is showing. Collapsed counts as showing; closed does not. */
+	/** Whether the editor toolbars are open, independently of the side panel. */
 	isPanelOpen(): boolean {
 		return this.controller?.isPanelOpen() ?? false;
 	}
@@ -396,9 +396,8 @@ export class ZylemEditorElement extends HTMLElement {
 	/**
 	 * Apply a harness mode: level editing and the toolbar profile. The camera
 	 * and the debug flag stay as they are after the first mode, unless
-	 * `resetView` is set. The gear and the creator toolbox that choose the mode
-	 * live outside this element; `zylem-editor-mode` (`EDITOR_MODE_EVENT`) tells
-	 * them when a pick in the scene chose another.
+	 * `resetView` is set. The common toolbar and scene picks use the same modes.
+	 * `zylem-editor-mode` (`EDITOR_MODE_EVENT`) keeps host controls in sync.
 	 */
 	setMode(mode: HarnessModeId, options?: HarnessModeApplyOptions) {
 		applyHarnessMode(mode, options);

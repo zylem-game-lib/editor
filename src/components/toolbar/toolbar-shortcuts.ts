@@ -27,19 +27,21 @@
  */
 
 import type { LevelElementMode } from '@zylem/bridge';
+import { harnessModeState, toggleLevelEditor } from '../../dev/harness-modes';
 import { isEditableTarget } from '../history/history-shortcuts';
-import { isLevelEditorActive, turnLevelDrawShape } from '../level/level-state';
+import { isLevelEditorActive, levelState, turnLevelDrawShape } from '../level/level-state';
 import { canSave, requestSave, saveState } from '../save/save-state';
 import {
 	armAddTool,
+	armBrushShape,
 	armClipTool,
+	armSpawnTool,
 	duplicateSelection,
 	openAddPalette,
 	selectElementMode,
 	selectTransformTool,
 	toggleDebug,
 	toggleGrid,
-	toggleLevelEditor,
 	togglePlayback,
 	toggleSnap,
 	toggleTool,
@@ -222,6 +224,16 @@ export function runToolbarAction(action: ToolbarAction): boolean {
 		case 'scale':
 			return selectTransformTool(action);
 		case 'add':
+			if (levelState.active && levelState.activeLayer === 'solid') {
+				armBrushShape(levelState.drawShape.shape);
+				return true;
+			}
+			if (levelState.active && levelState.activeLayer === 'entity') {
+				armSpawnTool();
+				return true;
+			}
+			if (harnessModeState.id === 'hud-view' || harnessModeState.id === 'game-preview')
+				return false;
 			return armAddTool();
 		case 'addPalette':
 			return openAddPalette();

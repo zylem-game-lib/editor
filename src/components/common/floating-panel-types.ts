@@ -54,11 +54,6 @@ export interface FloatingPanelProps {
 	onClose?: () => void;
 	/** Opens panel settings. Renders the gear in the window controls. */
 	onSettings?: () => void;
-	/** Brings the other editor window back. Shown only when that window is closed. */
-	onRestoreSibling?: (() => void) | undefined;
-	restoreSiblingLabel?: string | undefined;
-	/** Icon for the restore control. The label stays the tooltip and accessible name. */
-	restoreSiblingIcon?: JSX.Element | undefined;
 	onMove?: (position: { x: number; y: number }) => void;
 	onResize?: (size: { width: number; height: number }) => void;
 	dockRequest?: Accessor<DockRequest | null>;

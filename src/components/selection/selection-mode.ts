@@ -11,24 +11,21 @@
  * itself (a row in a panel, a gizmo button taking the last-touched entity)
  * leaves the mode alone. So does a click on empty space.
  *
- * Nothing here runs until a mode has been applied, so a host without modes
- * keeps the one toolbar it has. Game Preview is left alone too: the pointer
- * there belongs to the game.
+ * Scene picks follow modes once the host or the common toolbar chooses one.
+ * In Game Preview the pointer belongs to the game.
  */
 
-import type { LevelLayerId, LevelSelectPayload } from '@zylem/bridge';
+import type { LevelSelectPayload } from '@zylem/bridge';
 import { sendEntitySelect } from '../../bridge/commands';
-import { applyHarnessMode, type HarnessModeId, harnessModeState } from '../../dev/harness-modes';
+import {
+	applyHarnessMode,
+	type HarnessModeId,
+	harnessModeState,
+	LEVEL_MODE_BY_LAYER,
+} from '../../dev/harness-modes';
 import { debugState, setSelectedEntityId } from '../entities/entities-state';
 import { clearLevelSelection, layerOf, levelState } from '../level/level-state';
 import { stageState } from '../stages/stage-state';
-
-/** The mode that edits each layer of the level document. */
-const LAYER_MODES: Record<LevelLayerId, HarnessModeId> = {
-	solid: 'level-builder-mesh',
-	doodad: 'level-builder-decoration',
-	entity: 'level-builder-navigation',
-};
 
 /** Whether picks choose the mode: a mode is applied, and it is not Game Preview. */
 function followsPicks(): boolean {
@@ -63,11 +60,11 @@ export function modeForEntitySelection(): HarnessModeId | null {
  * `pickedId` decides when the selection spans layers.
  */
 export function modeForLevelSelection(pickedId?: string | null): HarnessModeId | null {
-	if (levelState.selectedElements.length > 0) return LAYER_MODES.solid;
+	if (levelState.selectedElements.length > 0) return LEVEL_MODE_BY_LAYER.solid;
 	const ids = levelState.selectedIds;
 	const id = pickedId && ids.includes(pickedId) ? pickedId : ids[ids.length - 1];
 	const layer = id ? layerOf(levelState.document, id) : null;
-	return layer ? LAYER_MODES[layer] : null;
+	return layer ? LEVEL_MODE_BY_LAYER[layer] : null;
 }
 
 function showMode(mode: HarnessModeId): void {

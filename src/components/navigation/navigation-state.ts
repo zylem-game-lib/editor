@@ -113,6 +113,7 @@ export function excludeSelectedSolids(excluded: boolean): void {
 	const nav = currentNavigation();
 	const ids = new Set<string>(nav.excludedSolidIds);
 	const solids = new Set(levelState.document.solids.map((s) => s.id));
+	for (const plane of levelState.document.terrain ?? []) solids.add(plane.id);
 	for (const id of levelState.selectedIds)
 		if (solids.has(id)) {
 			if (excluded) ids.add(id);
