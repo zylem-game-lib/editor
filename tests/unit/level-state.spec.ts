@@ -87,7 +87,10 @@ afterEach(() => {
 describe('the level supplied by a running stage', () => {
 	it('opens the stage document, keeps edits on backfill and follows the next course', () => {
 		resetLevelEditor();
-		const harbor = { stageId: 'harbor', document: JSON.parse(JSON.stringify(scene())) as LevelDocument };
+		const harbor = {
+			stageId: 'harbor',
+			document: JSON.parse(JSON.stringify(scene())) as LevelDocument,
+		};
 		receiveLevelSource(harbor);
 		expect(syncs).toHaveLength(0);
 		setLevelEditorActive(true);
@@ -524,17 +527,44 @@ describe('level tools and the kept preview', () => {
 		setLevelPlaying(true);
 		const course = {
 			version: 2 as const,
-			solids: [], doodads: [], entities: [],
+			solids: [],
+			doodads: [],
+			entities: [],
 			tilemap: {
-				source: 'test.tmj', pixelsPerUnit: 16, tileWidth: 16, tileHeight: 16, renderOrder: 'right-down' as const,
-				atlases: [{
-					firstGid: 1, count: 1, columns: 1, image: '/tiles.png', imageWidth: 16, imageHeight: 16,
-					width: 16, height: 16, margin: 0, spacing: 0, offset: { x: 0, y: 0 }, collision: {},
-				}],
-				layers: [{
-					name: 'Ground', width: 2, height: 1, cells: [0, 0x80000001], offset: { x: 0, y: 0 },
-					visible: true, opacity: 1, tint: '#ffffff', order: 0,
-				}],
+				source: 'test.tmj',
+				pixelsPerUnit: 16,
+				tileWidth: 16,
+				tileHeight: 16,
+				renderOrder: 'right-down' as const,
+				atlases: [
+					{
+						firstGid: 1,
+						count: 1,
+						columns: 1,
+						image: '/tiles.png',
+						imageWidth: 16,
+						imageHeight: 16,
+						width: 16,
+						height: 16,
+						margin: 0,
+						spacing: 0,
+						offset: { x: 0, y: 0 },
+						collision: {},
+					},
+				],
+				layers: [
+					{
+						name: 'Ground',
+						width: 2,
+						height: 1,
+						cells: [0, 0x80000001],
+						offset: { x: 0, y: 0 },
+						visible: true,
+						opacity: 1,
+						tint: '#ffffff',
+						order: 0,
+					},
+				],
 				collision: [],
 			},
 		};
