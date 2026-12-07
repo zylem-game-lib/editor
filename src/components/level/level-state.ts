@@ -12,9 +12,8 @@
  */
 
 import {
-	type BridgeVec3,
-	type GameToEditorMessages,
 	applyTerrainBrush,
+	type BridgeVec3,
 	type BrushShape,
 	type BrushSurface,
 	builtinTextureKey,
@@ -22,8 +21,7 @@ import {
 	DEFAULT_DRAW_SHAPE,
 	DEFAULT_TERRAIN_BRUSH,
 	DEFAULT_TERRAIN_CELLS,
-	MAX_TERRAIN_CELLS,
-	type TerrainBrushSettings,
+	type GameToEditorMessages,
 	type LevelDocument,
 	type LevelDrawShape,
 	type LevelElementMode,
@@ -34,6 +32,8 @@ import {
 	type LevelPlacementArm,
 	type LevelSelectPayload,
 	type LevelTexture,
+	MAX_TERRAIN_CELLS,
+	type TerrainBrushSettings,
 } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
 import { sendLevelClose, sendLevelPlay, sendLevelSync } from '../../bridge/commands';

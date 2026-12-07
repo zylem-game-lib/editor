@@ -12,8 +12,8 @@ import {
 import {
 	Badge,
 	Button,
-	Checkbox,
 	Callout,
+	Checkbox,
 	NumberField,
 	PropertyList,
 	Select,
@@ -23,7 +23,6 @@ import { type Component, createMemo, createSignal, For, type JSX, Show } from 's
 import { LEVEL_MODE_BY_LAYER, selectAuthoringMode } from '../../dev/harness-modes';
 import { PropertyRow } from '../common/PropertyRow';
 import { debugStore } from '../editor-store';
-import { TerrainBrushRadius } from './TerrainBrushRadius';
 import { type SectorGroup, solidsBySector } from './level-sectors';
 import {
 	captureLevelEdit,
@@ -43,6 +42,7 @@ import {
 	toggleLevelLayerHidden,
 	toggleLevelSectorHidden,
 } from './level-state';
+import { TerrainBrushRadius } from './TerrainBrushRadius';
 
 const LAYERS: Array<{ id: LevelLayerId; label: string }> = [
 	{ id: 'solid', label: 'Solids' },

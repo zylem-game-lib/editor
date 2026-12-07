@@ -9,17 +9,16 @@
  */
 
 import {
+	applyTerrainBrush,
 	type BridgePose,
 	type BridgeQuat,
 	type BridgeVec3,
 	type BrushPlane,
 	type BrushSolid,
 	type BrushSurface,
-	applyTerrainBrush,
-	createTerrainPlane,
-	MAX_TERRAIN_CELLS,
 	clipBrush,
 	copySurface,
+	createTerrainPlane,
 	deleteBrushElements,
 	type EntityPlacement,
 	extrudeFace,
@@ -30,6 +29,7 @@ import {
 	type LevelTexture,
 	type LevelTransform,
 	MAX_SUBDIVIDE_PIECES,
+	MAX_TERRAIN_CELLS,
 	moveElements,
 	moveFaces,
 	primitiveBrushes,

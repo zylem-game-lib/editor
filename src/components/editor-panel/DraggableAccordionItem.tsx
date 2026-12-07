@@ -7,8 +7,8 @@
  */
 
 import { Accordion } from '@kobalte/core';
-import ChevronDown from 'lucide-solid/icons/chevron-down';
 import { useLayer } from '@zylem/ui/components';
+import ChevronDown from 'lucide-solid/icons/chevron-down';
 import { type Component, createSignal, type JSX, onCleanup, onMount, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { PANEL_RANK } from '../common/layer-ranks';

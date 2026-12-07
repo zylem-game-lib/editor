@@ -6,18 +6,17 @@
  * shows current config/entities immediately.
  */
 
+import { receiveLevelSource } from '../components/level/level-state';
 import {
-	applyNavigationStatus,
 	applyNavigationBake,
 	applyNavigationEdit,
 	applyNavigationPath,
+	applyNavigationStatus,
 	resetNavigationState,
 	resetNavigationTool,
 	setNavigationVisible,
 } from '../components/navigation/navigation-state';
-
 import { channel } from './channel';
-import { receiveLevelSource } from '../components/level/level-state';
 
 import {
 	applyCatalog,

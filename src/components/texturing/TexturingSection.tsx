@@ -11,9 +11,9 @@ import {
 } from '@zylem/ui/components';
 import { type Component, createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { PropertyRow } from '../common/PropertyRow';
-import { TerrainBrushRadius } from '../level/TerrainBrushRadius';
 import { debugStore } from '../editor-store';
 import { levelStore } from '../level/level-state';
+import { TerrainBrushRadius } from '../level/TerrainBrushRadius';
 import { togglePaintTool } from '../toolbar/toolbar-actions';
 import { builtinTextureUrl, loadImage, TEXTURE_FILE_TYPES, textureUrl } from './texture-image';
 import {

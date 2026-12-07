@@ -1,14 +1,14 @@
 import type { BrushShape } from '@zylem/bridge';
 import { ToolbarButton, ToolbarDropdownMenu } from '@zylem/ui/components';
-import Box from 'lucide-solid/icons/box';
 import ArrowDownToLine from 'lucide-solid/icons/arrow-down-to-line';
 import ArrowUpFromLine from 'lucide-solid/icons/arrow-up-from-line';
-import Grid2x2Plus from 'lucide-solid/icons/grid-2x2-plus';
+import Box from 'lucide-solid/icons/box';
 import Circle from 'lucide-solid/icons/circle';
 import Copy from 'lucide-solid/icons/copy';
 import Crosshair from 'lucide-solid/icons/crosshair';
 import Cylinder from 'lucide-solid/icons/cylinder';
 import Grid2x2 from 'lucide-solid/icons/grid-2x2';
+import Grid2x2Plus from 'lucide-solid/icons/grid-2x2-plus';
 import Pyramid from 'lucide-solid/icons/pyramid';
 import Scissors from 'lucide-solid/icons/scissors';
 import Spline from 'lucide-solid/icons/spline';
@@ -30,8 +30,8 @@ import {
 } from './level-tool-state';
 import {
 	armBrushShape,
-	armTerrainTool,
 	armSpawnTool,
+	armTerrainTool,
 	armTriggerTool,
 	duplicateSelection,
 	type ElementMode,

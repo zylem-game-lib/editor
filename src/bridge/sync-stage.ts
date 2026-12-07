@@ -3,11 +3,10 @@
  * entity list, thumbnails, and the undo history together.
  */
 
-import { resetNavigationState } from '../components/navigation/navigation-state';
-
 import type { StageSnapshotPayload } from '@zylem/bridge';
 import { clearEntityThumbnails } from '../components/entities/thumbnail-store';
 import { clearHistory } from '../components/history/history-store';
+import { resetNavigationState } from '../components/navigation/navigation-state';
 import { stageState } from '../components/stages/stage-state';
 import { adoptInlineThumbnails, replaceEntities } from './sync-entities';
 

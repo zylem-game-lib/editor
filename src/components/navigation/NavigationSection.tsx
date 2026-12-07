@@ -1,9 +1,9 @@
 import {
 	DEFAULT_NAVIGATION_SETTINGS,
-	terrainTagColor,
 	type NavigationPath,
 	type NavigationSettings,
 	type NavigationStatus,
+	terrainTagColor,
 } from '@zylem/bridge';
 import {
 	Badge,
@@ -15,14 +15,14 @@ import {
 	EmptyState,
 	NumberField,
 	PropertyList,
-	ToolGroup,
 	TextField,
+	ToolGroup,
 } from '@zylem/ui/components';
 import { type Component, createMemo, For, Show } from 'solid-js';
 import { PropertyRow } from '../common/PropertyRow';
+import { debugStore } from '../editor-store';
 import { levelStore, setTerrainTag } from '../level/level-state';
 import { TerrainBrushRadius } from '../level/TerrainBrushRadius';
-import { debugStore } from '../editor-store';
 import { toggleTerrainTool } from '../toolbar/toolbar-actions';
 import {
 	armNavigationTool,

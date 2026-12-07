@@ -5,14 +5,14 @@ import {
 	canUndo,
 	clearHistory,
 	historyState,
-	markHistorySaved,
 	MAX_HISTORY_DEPTH,
+	markHistorySaved,
 	pushOperation,
-	unsavedOperations,
 	redo,
 	redoLabel,
 	undo,
 	undoLabel,
+	unsavedOperations,
 } from '../../src/components/history/history-store';
 import { resetLevelEditor } from '../../src/components/level/level-state';
 
