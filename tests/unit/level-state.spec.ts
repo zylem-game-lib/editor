@@ -15,6 +15,8 @@ import {
 	levelHasTexture,
 	levelState,
 	loadLevelDocument,
+	patchLevelEntity,
+	receiveLevelSource,
 	resetLevelEditor,
 	selectLevelRow,
 	setLevelDrawSegments,
@@ -28,6 +30,7 @@ import {
 	setLevelPlaying,
 	setLevelSectorTint,
 	setLevelShown,
+	snapshotLevelDocument,
 	toggleLevelLayerHidden,
 	toggleLevelSectorHidden,
 	turnLevelDrawShape,
@@ -79,6 +82,36 @@ beforeEach(() => {
 
 afterEach(() => {
 	stopCapture();
+});
+
+describe('the level supplied by a running stage', () => {
+	it('opens the stage document, keeps edits on backfill and follows the next course', () => {
+		resetLevelEditor();
+		const harbor = { stageId: 'harbor', document: JSON.parse(JSON.stringify(scene())) as LevelDocument };
+		receiveLevelSource(harbor);
+		expect(syncs).toHaveLength(0);
+		setLevelEditorActive(true);
+		expect(lastSync().document).toEqual(harbor.document);
+		levelState.selectedIds = ['a'];
+		patchLevelEntity('e', { name: 'cliff-entry' });
+		receiveLevelSource(harbor);
+		expect(levelState.selectedIds).toEqual(['a']);
+		expect(levelState.document.entities[0]?.name).toBe('cliff-entry');
+		expect(harbor.document.entities[0]?.name).toBe('spawn-1');
+
+		const coast = { ...scene(), solids: [] };
+		receiveLevelSource({ stageId: 'coast', document: coast });
+		expect(lastSync().document).toEqual(coast);
+		expect(levelState.selectedIds).toEqual([]);
+		receiveLevelSource({ stageId: 'title', document: null });
+		expect(lastSync().document.entities).toEqual([]);
+	});
+
+	it('keeps the document explicitly opened by Creator', () => {
+		const opened = snapshotLevelDocument();
+		receiveLevelSource({ stageId: 'running', document: { ...scene(), entities: [] } });
+		expect(snapshotLevelDocument()).toEqual(opened);
+	});
 });
 
 describe('applyLevelSelect: objects', () => {
@@ -483,5 +516,33 @@ describe('level tools and the kept preview', () => {
 		setLevelPlaying(false);
 		stop();
 		expect(lastSync()).toMatchObject({ tools: false });
+	});
+
+	it('loads and plays a tile-only course when the editor tools are closed', () => {
+		resetLevelEditor();
+		setLevelShown(true);
+		setLevelPlaying(true);
+		const course = {
+			version: 2 as const,
+			solids: [], doodads: [], entities: [],
+			tilemap: {
+				source: 'test.tmj', pixelsPerUnit: 16, tileWidth: 16, tileHeight: 16, renderOrder: 'right-down' as const,
+				atlases: [{
+					firstGid: 1, count: 1, columns: 1, image: '/tiles.png', imageWidth: 16, imageHeight: 16,
+					width: 16, height: 16, margin: 0, spacing: 0, offset: { x: 0, y: 0 }, collision: {},
+				}],
+				layers: [{
+					name: 'Ground', width: 2, height: 1, cells: [0, 0x80000001], offset: { x: 0, y: 0 },
+					visible: true, opacity: 1, tint: '#ffffff', order: 0,
+				}],
+				collision: [],
+			},
+		};
+		const plays: LevelDocument[] = [];
+		const stop = getZylemBridge().channel.on('level:play', ({ document }) => plays.push(document));
+		loadLevelDocument(course);
+		stop();
+		expect(plays).toEqual([course]);
+		expect(snapshotLevelDocument().document).toEqual(course);
 	});
 });

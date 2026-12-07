@@ -13,6 +13,7 @@
 
 import {
 	type BridgeVec3,
+	type GameToEditorMessages,
 	applyTerrainBrush,
 	type BrushShape,
 	type BrushSurface,
@@ -158,6 +159,8 @@ const redoStack: LevelHistoryEntry[] = [];
 
 /** Whether a sync or a play has gone out since the last close, so the game holds this document. */
 let mirrored = false;
+let stageSource: GameToEditorMessages['level:source'] | null = null;
+let hasProjectDocument = false;
 
 /** Every edit replaces the document object, so its JSON only changes when the object does. */
 let fingerprintedDocument: LevelDocument | null = null;
@@ -237,7 +240,7 @@ export function levelRedoLabel(): string | null {
 
 /**
  * Enter or leave level mode. Entering shows the current document and turns
- * the construction grid on; it does not reseed from the stage.
+ * the construction grid on.
  *
  * Leaving removes the preview, unless the document is kept shown: then the
  * preview stays with the level tools off, and the level selection, which only
@@ -295,6 +298,7 @@ function closeLevelPreview(): void {
 
 function isEmptyLevel(document: LevelDocument): boolean {
 	return (
+		!('tilemap' in document && document.tilemap) &&
 		document.solids.length === 0 &&
 		!document.terrain?.length &&
 		document.doodads.length === 0 &&
@@ -815,6 +819,24 @@ export function levelHasUnsavedChanges(): boolean {
 /** Replace the document. Drops undo. Syncs when the document is in the game. The loaded document counts as saved. */
 export function loadLevelDocument(document: LevelDocument): void {
 	if (document.version !== 2) return;
+	hasProjectDocument = true;
+	replaceLevelDocument(document);
+	syncLevelDocument();
+}
+
+/** Standalone editors follow the stage. A file opened by a host owns its working copy. */
+export function receiveLevelSource(source: GameToEditorMessages['level:source']): void {
+	if (stageSource?.stageId === source.stageId && stageSource.document === source.document) return;
+	const hadLevel = !!stageSource?.document;
+	stageSource = source;
+	if (hasProjectDocument || (!source.document && !hadLevel)) return;
+	mirrored = false;
+	replaceLevelDocument(source.document ?? createLevelDocument());
+	// The game has already mounted its document. Only send an edit overlay when it is in use.
+	if (levelState.active) syncLevelDocument();
+}
+
+function replaceLevelDocument(document: LevelDocument): void {
 	levelState.document = cloneLevelDocument(document);
 	levelState.selectedIds = [];
 	levelState.selectedElements = [];
@@ -822,11 +844,12 @@ export function loadLevelDocument(document: LevelDocument): void {
 	redoStack.length = 0;
 	markLevelSaved();
 	publishHistory();
-	syncLevelDocument();
 }
 
 /** Test hook. Does not talk to the game. */
 export function resetLevelEditor(): void {
+	stageSource = null;
+	hasProjectDocument = false;
 	levelState.active = false;
 	levelState.shown = false;
 	levelState.playing = false;

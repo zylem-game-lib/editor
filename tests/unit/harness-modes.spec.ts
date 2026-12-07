@@ -85,7 +85,7 @@ describe('harness modes', () => {
 	it('gives Level Mesh the solid layer and the geometry tools', () => {
 		expect(harnessModeProfile('level-builder-mesh')).toMatchObject({
 			label: 'Level Mesh',
-			camera: 'top',
+			camera: null,
 			cameraLayer: false,
 			debug: true,
 			level: true,
@@ -346,6 +346,15 @@ describe('applyHarnessMode', () => {
 		expect(debugMessages).toEqual([]);
 		expect(levelState.active).toBe(true);
 		stop();
+	});
+
+	it('keeps an already framed view when a level builder is the first or reset mode', () => {
+		harnessModeState.id = null;
+		setViewPreset('side');
+		applyHarnessMode('level-builder-mesh');
+		expect(viewState.preset).toBe('side');
+		applyHarnessMode('level-builder-navigation', { resetView: true });
+		expect(viewState.preset).toBe('side');
 	});
 
 	it('forces the game camera and debug off for the hidden fallback', () => {

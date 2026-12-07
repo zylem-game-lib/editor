@@ -17,6 +17,7 @@ import {
 } from '../components/navigation/navigation-state';
 
 import { channel } from './channel';
+import { receiveLevelSource } from '../components/level/level-state';
 
 import {
 	applyCatalog,
@@ -74,6 +75,7 @@ export function connectEditorBridge(): () => void {
 		channel.on('game:variable', applyGameVariable),
 		channel.on('game:status', applyGameStatus),
 		channel.on('stage:snapshot', applyStageSnapshot),
+		channel.on('level:source', receiveLevelSource),
 		channel.on('entity:upsert', applyEntityUpsert),
 		channel.on('entity:removed', ({ uuids }) => applyEntityRemoved(uuids)),
 		channel.on('entity:thumbnail', applyThumbnails),
@@ -94,6 +96,8 @@ export function connectEditorBridge(): () => void {
 	if (config) applyGameConfig(config);
 	const snapshot = channel.getState('stage:snapshot');
 	if (snapshot) applyStageSnapshot(snapshot);
+	const source = channel.getState('level:source');
+	if (source) receiveLevelSource(source);
 	const navigation = channel.getState('navigation:status');
 	if (navigation) applyNavigationStatus(navigation);
 	const upserts = channel.getState('entity:upsert');

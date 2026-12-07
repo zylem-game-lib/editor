@@ -3,8 +3,8 @@
  *
  * The common toolbar, the harness gear, and Creator's mode tiles pick one.
  * Applying it chooses the tools in the options dock and whether the editor
- * keeps the keyboard. The first mode also sets the camera and the debug flag;
- * a later mode leaves those, unless the caller asks to reset the view. Tools
+ * keeps the keyboard. The first mode sets the debug flag and applies its
+ * camera preference. Level builders keep the view already in use. Tools
  * that do not exist yet are slots: they render with a label and do nothing.
  */
 
@@ -81,7 +81,8 @@ export type HarnessContextAction = SharedOption | ModeTool | HarnessSlotId;
 export interface HarnessModeProfile {
 	id: HarnessModeId;
 	label: string;
-	camera: ViewPreset;
+	/** Null keeps whichever camera is currently framing the scene. */
+	camera: ViewPreset | null;
 	/** Initial camera layer preference for hosts. All modes expose the camera menu. */
 	cameraLayer: boolean;
 	debug: boolean;
@@ -185,7 +186,7 @@ function levelBuilderMode(
 	return {
 		id,
 		label,
-		camera: 'top',
+		camera: null,
 		cameraLayer: false,
 		debug: true,
 		level: true,
@@ -305,7 +306,7 @@ export function onHarnessModeChange(listener: HarnessModeListener): () => void {
 /**
  * Apply a harness mode to the level editor and the toolbar.
  *
- * The first mode also sets the camera and the debug flag. Changing mode
+ * The first mode applies its camera preference and the debug flag. Changing mode
  * leaves both where they are, so a view and a debug choice survive the
  * switch, unless `resetView` is set. A level-builder mode opens with nothing
  * armed. Any other mode releases the armed tool when it has no button for it.
@@ -324,8 +325,10 @@ export function applyHarnessMode(id: HarnessModeId, options?: HarnessModeApplyOp
 	if (opening || options?.resetView) {
 		setDebugStore('debug', profile.debug);
 		sendDebugEnabled(profile.debug);
-		viewState.camera = profile.cameraLayer;
-		setViewPreset(profile.camera);
+		if (profile.camera !== null) {
+			viewState.camera = profile.cameraLayer;
+			setViewPreset(profile.camera);
+		}
 	}
 
 	if (!options?.keepTool) {
