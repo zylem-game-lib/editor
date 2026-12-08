@@ -21,7 +21,7 @@ import {
 	sendPlayback,
 	sendTool,
 } from '../../bridge/editor-bridge';
-import { debugStore, setDebugStore, setOpenSections } from '../editor-store';
+import { debugStore, setDebugStore, setSidePanelCollapsed } from '../editor-store';
 import {
 	type DebugTools,
 	debugState,
@@ -287,7 +287,7 @@ export function armTerrainTool(tool: TerrainTool): void {
 		openNavigation();
 		levelState.activeLayer = 'entity';
 	} else {
-		setOpenSections([...new Set([...debugStore.openSections, 'level'])]);
+		setSidePanelCollapsed(false);
 		levelState.activeLayer = 'solid';
 	}
 	setLevelElementMode('object');

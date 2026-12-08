@@ -152,7 +152,8 @@ export const LevelSection: Component = () => {
 	);
 };
 
-const TerrainSettings: Component = () => (
+/** Focused terrain brush tool view (plane placement & height sculpting). */
+export const TerrainSettings: Component = () => (
 	<Show
 		when={
 			debugStore.tool === 'terrain-plane' ||
@@ -196,6 +197,148 @@ const TerrainSettings: Component = () => (
 		</Callout>
 	</Show>
 );
+
+/** Focused brush-primitive settings shown when Draw Brush is armed. */
+export const DrawBrushView: Component = () => (
+	<div class="panel-content">
+		<PropertyList class="zylem-level-settings" labelWidth="104px">
+			<PropertyRow label="Shape" valueClass="zylem-level-field">
+				<Select
+					aria-label="Brush shape"
+					options={SHAPES}
+					value={levelStore.drawShape.shape}
+					onChange={(value) => {
+						const shape = SHAPES.find((option) => option.value === value);
+						if (shape) setLevelDrawShape(shape.value);
+					}}
+				/>
+			</PropertyRow>
+			<Show when={levelStore.drawShape.shape === 'cylinder'}>
+				<PropertyRow label="Cylinder sides" valueClass="zylem-level-field">
+					<NumberField
+						aria-label="Cylinder sides"
+						value={levelStore.drawShape.sides}
+						minValue={3}
+						maxValue={64}
+						onCommit={setLevelDrawSides}
+					/>
+				</PropertyRow>
+			</Show>
+			<Show when={levelStore.drawShape.shape === 'arch'}>
+				<PropertyRow label="Arch segments" valueClass="zylem-level-field">
+					<NumberField
+						aria-label="Arch segments"
+						value={levelStore.drawShape.segments}
+						minValue={2}
+						maxValue={32}
+						onCommit={setLevelDrawSegments}
+					/>
+				</PropertyRow>
+				<PropertyRow label="Arch thickness" valueClass="zylem-level-field">
+					<NumberField
+						aria-label="Arch thickness"
+						value={levelStore.drawShape.thickness}
+						step={0.25}
+						onCommit={setLevelDrawThickness}
+					/>
+				</PropertyRow>
+			</Show>
+			<Show when={levelStore.drawShape.shape === 'wedge'}>
+				<PropertyRow label="Wedge turn" valueClass="zylem-level-field">
+					<Select
+						aria-label="Wedge turn"
+						options={TURNS}
+						value={String(levelStore.drawShape.turn)}
+						onChange={(value) => {
+							if (value !== null) setLevelDrawTurn(Number(value));
+						}}
+					/>
+				</PropertyRow>
+			</Show>
+		</PropertyList>
+		<Callout>Drag on the construction grid to draw a solid brush. Press Escape to finish.</Callout>
+	</div>
+);
+
+/** Focused terrain tool view wrapper for the contextual sidepanel. */
+export const TerrainBrushView: Component = () => (
+	<div class="panel-content">
+		<TerrainSettings />
+	</div>
+);
+
+/** Focused mesh element / clip / shear tool view. */
+export const MeshElementsView: Component = () => {
+	const elementCount = () => levelStore.selectedElements.length;
+	const solidCount = () => levelStore.selectedIds.length;
+	const guidance = () => {
+		if (debugStore.tool === 'clip') {
+			return 'Click two points across the selected solids to split them along a plane.';
+		}
+		if (debugStore.tool === 'shear') {
+			return 'Drag the selected faces to slide them along their plane.';
+		}
+		return `Click solids to select ${levelStore.elementMode} elements. Hold Shift to toggle multiple.`;
+	};
+
+	return (
+		<div class="panel-content">
+			<PropertyList labelWidth="104px">
+				<PropertyRow label="Element mode" value={levelStore.elementMode} />
+				<PropertyRow label="Selected solids" value={String(solidCount())} />
+				<Show when={levelStore.elementMode !== 'object'}>
+					<PropertyRow label="Selected elements" value={String(elementCount())} />
+				</Show>
+				<PropertyRow label="Subdivide tile" valueClass="zylem-level-field">
+					<NumberField
+						aria-label="Subdivide tile"
+						value={levelStore.subdivideTile}
+						onCommit={setLevelSubdivideTile}
+					/>
+				</PropertyRow>
+			</PropertyList>
+			<Callout>{guidance()}</Callout>
+		</div>
+	);
+};
+
+/** Focused spawn / trigger placement tool view. */
+export const LevelPlacementView: Component = () => {
+	const kind = () => levelStore.placement?.kind;
+	const entityId = () => {
+		const [only, ...rest] = levelStore.selectedIds;
+		if (!only || rest.length > 0) return null;
+		return levelStore.document.entities.some((entity) => entity.id === only) ? only : null;
+	};
+
+	return (
+		<div class="panel-content">
+			<Callout>
+				{kind() === 'trigger'
+					? 'Click on the level to place a trigger zone. Press Escape to finish.'
+					: 'Click on the level to place a spawn marker. Press Escape to finish.'}
+			</Callout>
+			<Show when={entityId()}>{(id) => <EntityFields id={id()} />}</Show>
+		</div>
+	);
+};
+
+/** Doodad placements list for the Decoration mode view. */
+export const DoodadsListView: Component = () => {
+	const rows = () => placementRows(levelStore.document, 'doodad');
+	const selected = createMemo(() => new Set(levelStore.selectedIds));
+	return (
+		<Show when={rows().length > 0}>
+			<section class="zylem-level-layer">
+				<header class="zylem-level-layer__head">
+					<span class="zylem-level-sector__name">Doodads</span>
+					<Badge tone="neutral">{rows().length}</Badge>
+				</header>
+				<LevelRows rows={rows()} selected={selected()} />
+			</section>
+		</Show>
+	);
+};
 
 /** The sector grid, the primitive the brush draws, and the subdivide tile. */
 const LevelSettings: Component = () => (

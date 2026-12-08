@@ -14,7 +14,7 @@ import { proxy } from 'valtio/vanilla';
 import { channel } from '../../bridge/channel';
 import { sendTool } from '../../bridge/commands';
 import { mirrorProxy } from '../common/proxy-mirror';
-import { debugStore, setOpenSections } from '../editor-store';
+import { setSidePanelCollapsed } from '../editor-store';
 import { setDebugTool } from '../entities/entities-state';
 import {
 	levelState,
@@ -61,7 +61,7 @@ export function currentNavigation(): LevelNavigation {
 }
 export function openNavigation(): void {
 	setLevelEditorActive(true);
-	setOpenSections([...new Set([...debugStore.openSections, 'navigation'])]);
+	setSidePanelCollapsed(false);
 }
 export function bakeNavigation(): void {
 	openNavigation();

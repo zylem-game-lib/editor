@@ -7,6 +7,8 @@ import { connectEditorBridge } from '../bridge/editor-bridge';
 import { bridgePanelCSS } from '../components/bridge/bridge-panel.css';
 import { DOCK_SIDES, type DockPanelId, type DockSide } from '../components/common/dock-layout';
 import { EditorProvider } from '../components/EditorContext';
+import { bottomDockCSS } from '../components/editor-panel/bottom-dock.css';
+import { sidePanelCSS } from '../components/editor-panel/side-panel.css';
 import type { EditorDockDefaults } from '../components/editor-store';
 import { entityPreviewCSS } from '../components/entities/entity-preview.css';
 import { installHistoryShortcuts } from '../components/history/history-shortcuts';
@@ -306,7 +308,7 @@ export class ZylemEditorElement extends HTMLElement {
 		if (this._config.includeStyles !== false) {
 			const styleElement = document.createElement('style');
 
-			styleElement.textContent = `${zylemCSS}\n${entityPreviewCSS}\n${bridgePanelCSS}\n${addPaletteCSS}`;
+			styleElement.textContent = `${zylemCSS}\n${entityPreviewCSS}\n${bridgePanelCSS}\n${addPaletteCSS}\n${sidePanelCSS}\n${bottomDockCSS}`;
 			this.shadowRoot!.appendChild(styleElement);
 		}
 

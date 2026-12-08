@@ -79,6 +79,153 @@ const PATH: Record<NavigationPath['status'], PathResult> = {
 	unreachable: { tone: 'error', text: () => 'No path between these points.' },
 };
 
+/** Focused terrain surface-tag painting view shown when Paint Terrain Tags is armed. */
+export const TerrainTagBrushView: Component = () => {
+	const tags = createMemo(() =>
+		[
+			...new Set(
+				(levelStore.document.terrain ?? []).flatMap((plane) => Object.values(plane.tags ?? {}))
+			),
+		].sort()
+	);
+
+	return (
+		<div class="panel-content zylem-navigation">
+			<PropertyList labelWidth="112px">
+				<PropertyRow label="Surface tag">
+					<TextField
+						aria-label="Surface tag"
+						value={levelStore.terrainBrush.tag ?? ''}
+						placeholder="Untagged"
+						onChange={setTerrainTag}
+					/>
+				</PropertyRow>
+				<TerrainBrushRadius />
+			</PropertyList>
+			<Show when={tags().length}>
+				<ToolGroup label="Painted tags">
+					<For each={tags()}>
+						{(tag) => (
+							<Button
+								size="sm"
+								on={levelStore.terrainBrush.tag === tag}
+								onClick={() => setTerrainTag(tag)}
+							>
+								<span aria-hidden="true" style={{ color: terrainTagColor(tag) }}>
+									●{' '}
+								</span>
+								{tag}
+							</Button>
+						)}
+					</For>
+				</ToolGroup>
+			</Show>
+			<Callout>
+				Drag over terrain to mark its surface. An empty tag erases. Each game defines what its tags
+				do.
+			</Callout>
+		</div>
+	);
+};
+
+/** Focused navigation annotation/path-test view shown when a navigation tool is armed. */
+export const NavigationToolView: Component = () => {
+	const path = () => PATH[navigationStore.pathStatus as NavigationPath['status']];
+	const obstacles = () => levelStore.document.navigation?.obstacles ?? [];
+	const links = () => levelStore.document.navigation?.links ?? [];
+
+	return (
+		<div class="panel-content zylem-navigation">
+			<Show when={navigationStore.tool !== 'none'}>
+				<Callout>
+					{navigationStore.tool === 'obstacle'
+						? 'Click two opposite corners on the floor.'
+						: 'Click a start point, then an end point on the level.'}{' '}
+					Press Escape to finish.
+				</Callout>
+			</Show>
+			<Show when={path()}>
+				{(result) => (
+					<Callout tone={result().tone}>{result().text(navigationStore.pathPoints)}</Callout>
+				)}
+			</Show>
+			<PropertyList labelWidth="112px">
+				<Show when={navigationStore.tool === 'obstacle'}>
+					<PropertyRow label="Obstacle height">
+						<NumberField
+							aria-label="Obstacle height"
+							minValue={0.1}
+							step={0.1}
+							value={navigationStore.obstacleHeight}
+							onCommit={(value) => {
+								if (Number.isFinite(value)) navigationState.obstacleHeight = Math.max(0.1, value);
+								updateNavigationToolOptions();
+							}}
+						/>
+					</PropertyRow>
+				</Show>
+				<Show when={navigationStore.tool === 'link'}>
+					<PropertyRow label="Two-way links">
+						<Checkbox
+							aria-label="Two-way links"
+							checked={navigationStore.bidirectional}
+							onChange={(value) => {
+								navigationState.bidirectional = value;
+								updateNavigationToolOptions();
+							}}
+						/>
+					</PropertyRow>
+				</Show>
+				<PropertyRow label="Show navigation">
+					<Checkbox
+						aria-label="Show navigation"
+						checked={navigationStore.visible}
+						onChange={setNavigationVisible}
+					/>
+				</PropertyRow>
+			</PropertyList>
+			<Show when={navigationStore.tool === 'obstacle' && obstacles().length > 0}>
+				<PropertyList labelWidth="112px">
+					<For each={obstacles()}>
+						{(obstacle, index) => (
+							<PropertyRow label={`Obstacle ${index() + 1}`}>
+								<Button
+									size="sm"
+									variant="ghost"
+									aria-label={`Remove obstacle ${index() + 1}`}
+									onClick={() => removeNavigationItem('obstacles', obstacle.id)}
+								>
+									Remove
+								</Button>
+							</PropertyRow>
+						)}
+					</For>
+				</PropertyList>
+			</Show>
+			<Show when={navigationStore.tool === 'link' && links().length > 0}>
+				<PropertyList labelWidth="112px">
+					<For each={links()}>
+						{(link, index) => (
+							<PropertyRow
+								label={`Link ${index() + 1} · ${link.bidirectional ? 'two-way' : 'one-way'}`}
+							>
+								<Button
+									size="sm"
+									variant="ghost"
+									aria-label={`Remove link ${index() + 1}`}
+									onClick={() => removeNavigationItem('links', link.id)}
+								>
+									Remove
+								</Button>
+							</PropertyRow>
+						)}
+					</For>
+				</PropertyList>
+			</Show>
+		</div>
+	);
+};
+
 export const NavigationSection: Component = () => {
 	const settings = () => levelStore.document.navigation?.settings ?? DEFAULT_NAVIGATION_SETTINGS;
 	const state = () => navigationDisplayState(navigationStore, levelStore.document);

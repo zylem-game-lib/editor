@@ -11,7 +11,7 @@ import {
 } from '@zylem/bridge';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { applyLevelGesture } from '../../src/bridge/sync-editing';
-import { debugStore, setOpenSections } from '../../src/components/editor-store';
+import { debugStore, setSidePanelCollapsed } from '../../src/components/editor-store';
 import { getDebugTool, setDebugTool } from '../../src/components/entities/entities-state';
 import {
 	levelState,
@@ -72,7 +72,7 @@ beforeEach(() => {
 	resetLevelEditor();
 	resetTexturingState();
 	setDebugTool('none');
-	setOpenSections(['console']);
+	setSidePanelCollapsed(true);
 	loadLevelDocument(scene());
 	setLevelEditorActive(true);
 	syncs = [];
@@ -150,11 +150,11 @@ describe('the brush', () => {
 });
 
 describe('the UV brush tool', () => {
-	it('arms paint, opens the panel, and sends the brush', () => {
+	it('arms paint, expands the sidepanel, and sends the brush', () => {
 		togglePaintTool();
 		expect(getDebugTool()).toBe('paint');
 		expect(toolMessages).toEqual(['paint']);
-		expect(debugStore.openSections).toContain('texturing');
+		expect(debugStore.sidePanelCollapsed).toBe(false);
 		expect(lastSync()?.paintSurface?.textureId).toBe('builtin:grid');
 	});
 

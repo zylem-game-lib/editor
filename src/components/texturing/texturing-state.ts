@@ -14,7 +14,7 @@ import {
 } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
 import { mirrorProxy } from '../common/proxy-mirror';
-import { debugStore, setOpenSections } from '../editor-store';
+import { setSidePanelCollapsed } from '../editor-store';
 import {
 	addLevelTextureEntry,
 	levelHasTexture,
@@ -121,10 +121,10 @@ export function setBrushRotation(degrees: number): void {
 	publishBrush();
 }
 
-/** Show the Level Texture panel, entering level mode if need be. */
+/** Show the Level Texture view, entering level mode if need be. */
 export function openTexturing(): void {
 	setLevelEditorActive(true);
-	setOpenSections([...new Set([...debugStore.openSections, 'texturing'])]);
+	setSidePanelCollapsed(false);
 }
 
 /** Paint the selection with the brush as it is set. */
