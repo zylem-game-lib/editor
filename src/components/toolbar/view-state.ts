@@ -22,6 +22,7 @@ export type ViewPreset =
 	| 'game'
 	| 'perspective'
 	| 'free'
+	| 'front'
 	| 'left'
 	| 'side'
 	| 'top'
@@ -37,6 +38,7 @@ const CAMERA_IDS: Record<ViewPreset, string> = {
 	game: GAME_CAMERA_ID,
 	perspective: EDITOR_CAMERAS.perspective,
 	free: EDITOR_CAMERAS.free,
+	front: EDITOR_CAMERAS.front,
 	left: EDITOR_CAMERAS.left,
 	side: EDITOR_CAMERAS.side,
 	top: EDITOR_CAMERAS.top,
@@ -52,6 +54,7 @@ const TOGGLE_IDS: Record<ViewPreset, CameraToggleId> = {
 	game: 'game',
 	perspective: 'perspective',
 	free: 'free',
+	front: 'perspective',
 	left: 'left',
 	side: 'right',
 	top: 'top',

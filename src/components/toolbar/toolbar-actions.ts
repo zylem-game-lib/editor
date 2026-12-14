@@ -32,6 +32,7 @@ import {
 import {
 	duplicateLevelSelection,
 	hasLevelSelection,
+	isTilemapLevel,
 	levelState,
 	playLevelDocument,
 	setLevelDrawShape,
@@ -65,7 +66,7 @@ export function toggleDebug(): void {
 	setDebugStore('debug', enabled);
 	sendDebugEnabled(enabled);
 	if (!enabled) resetNavigationTool();
-	if (enabled) setViewPreset('free');
+	if (enabled) setViewPreset(isTilemapLevel(levelState.document) ? 'front' : 'free');
 }
 
 /**
@@ -297,6 +298,33 @@ export function armTerrainTool(tool: TerrainTool): void {
 export function toggleTerrainTool(tool: TerrainTool): void {
 	if (debugState.tool === tool) activateTool('none');
 	else armTerrainTool(tool);
+}
+
+export type TilemapTool = Extract<
+	DebugTools,
+	| 'tile-paint'
+	| 'tile-erase'
+	| 'tile-eyedropper'
+	| 'tile-fill'
+	| 'collision-box'
+	| 'collision-polygon'
+	| 'collision-vertex'
+>;
+
+export function armTilemapTool(tool: TilemapTool): void {
+	if (catalogState.armedTypeId !== null) {
+		setArmedType(null);
+		sendAddType(null);
+	}
+	levelState.activeLayer = tool.startsWith('collision-') ? 'solid' : 'doodad';
+	setLevelElementMode('object');
+	setSidePanelCollapsed(false);
+	activateTool(tool);
+}
+
+export function toggleTilemapTool(tool: TilemapTool): void {
+	if (debugState.tool === tool) activateTool('none');
+	else armTilemapTool(tool);
 }
 
 /** The Brush face: arm the brush with the current shape, or disarm it. */

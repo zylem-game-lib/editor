@@ -21,7 +21,18 @@ export type ModeTool =
 	| 'add-object'
 	| 'add-spawn'
 	| 'add-trigger'
-	| 'delete';
+	| 'delete'
+	| 'draw-collision-box'
+	| 'draw-collision-polygon'
+	| 'collision-vertex'
+	| 'toggle-collision-overlay'
+	| 'tile-paint'
+	| 'tile-erase'
+	| 'tile-eyedropper'
+	| 'tile-fill'
+	| 'tile-flip-h'
+	| 'tile-flip-v'
+	| 'tile-rotate';
 
 export function optionsToolbarActions<T extends string>(tools: readonly T[]): (SharedOption | T)[] {
 	return [...GRID, ...TRANSFORMS, ...tools, ...HISTORY];

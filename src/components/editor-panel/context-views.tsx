@@ -19,6 +19,10 @@ import {
 	MeshElementsView,
 	TerrainBrushView,
 } from '../level/LevelSection';
+import { isTilemapLevel, levelStore } from '../level/level-state';
+import { TilemapDecorationSection } from '../level/TilemapDecorationSection';
+import { TilemapMeshSection } from '../level/TilemapMeshSection';
+import { TilemapNavigationSection } from '../level/TilemapNavigationSection';
 import {
 	NavigationSection,
 	NavigationToolView,
@@ -37,9 +41,23 @@ const StageEditorView: Component = () => (
 	</>
 );
 
+const LevelMeshView: Component = () => (
+	<Show when={isTilemapLevel(levelStore.document)} fallback={<LevelSection />}>
+		<TilemapMeshSection />
+	</Show>
+);
+
+const MapNavigationView: Component = () => (
+	<Show when={isTilemapLevel(levelStore.document)} fallback={<NavigationSection />}>
+		<TilemapNavigationSection />
+	</Show>
+);
+
 const DecorationView: Component = () => (
 	<>
-		<TexturingSection />
+		<Show when={isTilemapLevel(levelStore.document)} fallback={<TexturingSection />}>
+			<TilemapDecorationSection />
+		</Show>
 		<DoodadsListView />
 	</>
 );
@@ -105,8 +123,8 @@ const HudCreatorView: Component = () => {
 const VIEW_COMPONENTS: Record<SidePanelViewId, Component> = {
 	game: GameSection,
 	stage: StageEditorView,
-	'level-mesh': LevelSection,
-	navigation: NavigationSection,
+	'level-mesh': LevelMeshView,
+	navigation: MapNavigationView,
 	decoration: DecorationView,
 	hud: HudCreatorView,
 	'entity-inspector': EntityInspectorView,

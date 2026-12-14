@@ -8,13 +8,14 @@
  * that do not exist yet are slots: they render with a label and do nothing.
  */
 
-import type { LevelLayerId } from '@zylem/bridge';
+import type { LevelDocument, LevelLayerId } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
 import { sendDebugEnabled, sendTool } from '../bridge/commands';
 import { mirrorProxy } from '../components/common/proxy-mirror';
 import { setDebugStore } from '../components/editor-store';
 import { debugState, setDebugTool } from '../components/entities/entities-state';
 import {
+	isTilemapLevel,
 	levelState,
 	levelStore,
 	setActiveLayer,
@@ -222,6 +223,45 @@ export function harnessModeProfile(id: HarnessModeId): HarnessModeProfile {
 	return profile;
 }
 
+const TILEMAP_MODE_CONTEXTS: Partial<Record<HarnessModeId, HarnessContextAction[]>> = {
+	'level-builder-mesh': optionsToolbarActions([
+		'draw-collision-box',
+		'draw-collision-polygon',
+		'collision-vertex',
+		'duplicate-selection',
+		'delete',
+	]),
+	'level-builder-navigation': optionsToolbarActions([
+		'add-spawn',
+		'add-trigger',
+		'toggle-collision-overlay',
+		'delete',
+	]),
+	'level-builder-decoration': optionsToolbarActions([
+		'tile-paint',
+		'tile-erase',
+		'tile-eyedropper',
+		'tile-fill',
+		'tile-flip-h',
+		'tile-flip-v',
+		'tile-rotate',
+		'add-doodad',
+		'delete',
+	]),
+};
+
+/** Context toolbar actions for `id`, adapted for 2D tilemap documents when present. */
+export function resolvedModeContext(
+	id: HarnessModeId,
+	document: LevelDocument
+): HarnessContextAction[] {
+	if (isTilemapLevel(document)) {
+		const adapted = TILEMAP_MODE_CONTEXTS[id];
+		if (adapted) return adapted;
+	}
+	return harnessModeProfile(id).context;
+}
+
 export const harnessModeState = proxy<{
 	id: HarnessModeId | null;
 	captureKeys: boolean;
@@ -257,7 +297,9 @@ export function toggleLevelEditor(): void {
 			tool === 'clip' ||
 			tool === 'shear' ||
 			tool === 'paint' ||
-			tool.startsWith('terrain-')
+			tool.startsWith('terrain-') ||
+			tool.startsWith('tile-') ||
+			tool.startsWith('collision-')
 		) {
 			selectTool('select');
 		}
@@ -331,9 +373,23 @@ export function applyHarnessMode(id: HarnessModeId, options?: HarnessModeApplyOp
 		}
 	}
 
+	// Entering a 2D tilemap level-builder mode from the gameplay camera opens
+	// the orthographic XY pan/zoom view; returning to Game Preview restores the
+	// gameplay follow camera.
+	if (isTilemapLevel(levelState.document)) {
+		if (profile.level && viewState.preset === 'game') {
+			setViewPreset('front');
+		} else if (id === 'game-preview' && viewState.preset === 'front') {
+			setViewPreset('game');
+		}
+	}
+
 	if (!options?.keepTool) {
 		if (profile.level) resetLevelTools();
-		else releaseArmedToolOutside(id === 'game-preview' ? [] : profile.context);
+		else
+			releaseArmedToolOutside(
+				id === 'game-preview' ? [] : resolvedModeContext(id, levelState.document)
+			);
 	}
 	if (profile.level && profile.layer) {
 		if (levelState.active) setActiveLayer(profile.layer);
@@ -375,6 +431,17 @@ function armedContextAction(): HarnessContextAction | null {
 			return 'shear-brush';
 		case 'paint':
 			return 'uv-brush';
+		case 'tile-paint':
+		case 'tile-erase':
+		case 'tile-eyedropper':
+		case 'tile-fill':
+			return tool;
+		case 'collision-box':
+			return 'draw-collision-box';
+		case 'collision-polygon':
+			return 'draw-collision-polygon';
+		case 'collision-vertex':
+			return 'collision-vertex';
 		case 'translate':
 		case 'rotate':
 		case 'scale':

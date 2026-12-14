@@ -1,0 +1,276 @@
+import { encodeTileCell, type LevelDocument, type LevelTilemap } from '@zylem/bridge';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+	applyLevelGesture,
+	deleteObjects,
+	duplicateObjects,
+	layerOf,
+} from '../../src/components/level/level-document';
+import {
+	addTilemapLayer,
+	applyIncomingGesture,
+	levelCanRedo,
+	levelCanUndo,
+	levelState,
+	loadLevelDocument,
+	redoLevel,
+	removeTilemapLayer,
+	reorderTilemapLayer,
+	resetLevelEditor,
+	resizeTilemapGrid,
+	rotateTileBrushCW,
+	setAtlasCollisionEntry,
+	setLevelEditorActive,
+	toggleTileBrushFlip,
+	undoLevel,
+	updateTilemapCollision,
+} from '../../src/components/level/level-state';
+import {
+	addTileCollision,
+	paintTileCells,
+	resizeTilemap,
+	setAtlasTileCollision,
+	transformTileCollisions,
+} from '../../src/components/level/tilemap-document';
+import {
+	cameraIdForPreset,
+	setViewPreset,
+	viewState,
+} from '../../src/components/toolbar/view-state';
+import {
+	applyHarnessMode,
+	harnessModeState,
+	resolvedModeContext,
+} from '../../src/dev/harness-modes';
+
+function makeTilemap(): LevelTilemap {
+	return {
+		source: 'stage-3.tmj',
+		pixelsPerUnit: 32,
+		tileWidth: 32,
+		tileHeight: 32,
+		renderOrder: 'right-down',
+		atlases: [
+			{
+				firstGid: 1,
+				count: 16,
+				columns: 4,
+				image: 'tiles.png',
+				imageWidth: 128,
+				imageHeight: 128,
+				width: 32,
+				height: 32,
+				margin: 0,
+				spacing: 0,
+				offset: { x: 0, y: 0 },
+				collision: { 0: { full: 'solid' } },
+			},
+		],
+		layers: [
+			{
+				name: 'Background',
+				width: 3,
+				height: 2,
+				cells: [0, 0, 0, 1, 2, 3],
+				offset: { x: 0, y: 0 },
+				visible: true,
+				opacity: 1,
+				tint: '#ffffff',
+				order: -2,
+			},
+			{
+				name: 'Terrain',
+				width: 3,
+				height: 2,
+				cells: [0, 0, 0, 0, 1, 0],
+				offset: { x: 0, y: 0 },
+				visible: true,
+				opacity: 1,
+				tint: '#ffffff',
+				order: -1,
+			},
+		],
+		collision: [
+			{
+				id: 'bound-1',
+				points: [
+					{ x: 0, y: 0 },
+					{ x: 32, y: 0 },
+					{ x: 32, y: 32 },
+					{ x: 0, y: 32 },
+				],
+			},
+		],
+	};
+}
+
+function makeDoc(): LevelDocument {
+	return {
+		version: 2,
+		solids: [],
+		doodads: [],
+		entities: [],
+		tilemap: makeTilemap(),
+	};
+}
+
+describe('tilemap-document', () => {
+	it('paints cells immutably and ignores out-of-bounds or unchanged cells', () => {
+		const doc = makeDoc();
+		const painted = paintTileCells(doc, 1, [
+			{ col: 0, row: 0, gid: encodeTileCell(4, true, false, false) },
+			{ col: 99, row: 0, gid: 2 },
+		]);
+		expect(painted).not.toBeNull();
+		expect(painted?.tilemap?.layers[1]?.cells[0]).toBe(encodeTileCell(4, true, false, false));
+		expect(doc.tilemap?.layers[1]?.cells[0]).toBe(0);
+		expect(
+			paintTileCells(painted!, 1, [{ col: 0, row: 0, gid: encodeTileCell(4, true, false, false) }])
+		).toBeNull();
+	});
+
+	it('updates per-tile atlas collision specs', () => {
+		const doc = makeDoc();
+		const oneWay = setAtlasTileCollision(doc, 0, 2, 'oneWay');
+		expect(oneWay?.tilemap?.atlases[0]?.collision[2]).toEqual({ full: 'oneWay' });
+		const cleared = setAtlasTileCollision(oneWay!, 0, 0, 'none');
+		expect(cleared?.tilemap?.atlases[0]?.collision[0]).toBeUndefined();
+	});
+
+	it('resizes every tile layer while preserving top-left cells', () => {
+		const doc = makeDoc();
+		const larger = resizeTilemap(doc, 4, 3);
+		expect(larger?.tilemap?.layers[0]?.width).toBe(4);
+		expect(larger?.tilemap?.layers[0]?.height).toBe(3);
+		expect(larger?.tilemap?.layers[0]?.cells).toEqual([0, 0, 0, 0, 1, 2, 3, 0, 0, 0, 0, 0]);
+	});
+
+	it('adds, transforms, duplicates, and deletes collision bounds on the solid layer', () => {
+		const doc = makeDoc();
+		expect(layerOf(doc, 'bound-1')).toBe('solid');
+
+		const added = addTileCollision(
+			doc,
+			{
+				points: [
+					{ x: 32, y: 0 },
+					{ x: 64, y: 0 },
+					{ x: 64, y: 32 },
+					{ x: 32, y: 32 },
+				],
+				oneWay: true,
+			},
+			() => 'bound-2'
+		);
+		expect(added?.id).toBe('bound-2');
+		expect(added?.document.tilemap?.collision).toHaveLength(2);
+
+		const moved = transformTileCollisions(added!.document, new Set(['bound-1']), {
+			kind: 'translate',
+			delta: { x: 1, y: -1, z: 0 },
+		});
+		expect(moved?.collision[0]?.points[0]).toEqual({ x: 32, y: 32 });
+
+		const dup = duplicateObjects(
+			added!.document,
+			['bound-1'],
+			{ x: 2, y: 0, z: 0 },
+			() => 'bound-3'
+		);
+		expect(dup?.selectIds).toEqual(['bound-3']);
+		expect(dup?.document.tilemap?.collision).toHaveLength(3);
+
+		const deleted = deleteObjects(dup!.document, ['bound-2', 'bound-3']);
+		expect(deleted?.document.tilemap?.collision).toHaveLength(1);
+
+		const gestureEdit = applyLevelGesture(doc, {
+			kind: 'collision-update',
+			id: 'bound-1',
+			points: [
+				{ x: 0, y: 0 },
+				{ x: 64, y: 0 },
+				{ x: 64, y: 32 },
+				{ x: 0, y: 32 },
+			],
+			oneWay: true,
+		});
+		expect(gestureEdit?.document.tilemap?.collision[0]?.oneWay).toBe(true);
+		expect(gestureEdit?.document.tilemap?.collision[0]?.points[1]).toEqual({ x: 64, y: 0 });
+	});
+});
+
+describe('level-state tilemap integration', () => {
+	beforeEach(() => {
+		resetLevelEditor();
+		loadLevelDocument(makeDoc());
+		setLevelEditorActive(true);
+	});
+
+	it('records tile paint, atlas collision, layer, resize, and collision edits in undo/redo history', () => {
+		expect(
+			applyIncomingGesture({
+				kind: 'tile-paint',
+				layerIndex: 1,
+				cells: [{ col: 0, row: 0, gid: encodeTileCell(3, true, false, false) }],
+			})
+		).toBe(true);
+		expect(levelState.document.tilemap?.layers[1]?.cells[0]).toBe(
+			encodeTileCell(3, true, false, false)
+		);
+		expect(levelCanUndo()).toBe(true);
+
+		// Eyedropper updates brush without pushing undo
+		const depthBeforeSample = levelState.undoDepth;
+		expect(applyIncomingGesture({ kind: 'tile-eyedropper', layerIndex: 1, col: 0, row: 0 })).toBe(
+			true
+		);
+		expect(levelState.tileBrush.gid).toBe(3);
+		expect(levelState.tileBrush.flipH).toBe(true);
+		expect(levelState.undoDepth).toBe(depthBeforeSample);
+
+		toggleTileBrushFlip('flipV');
+		rotateTileBrushCW();
+		expect(levelState.tileBrush.flipD).toBe(true);
+
+		expect(setAtlasCollisionEntry(0, 3, 'oneWay')).toBe(true);
+		expect(addTilemapLayer({ name: 'Foreground' })).toBe(true);
+		expect(levelState.document.tilemap?.layers).toHaveLength(3);
+		expect(reorderTilemapLayer(2, 0)).toBe(true);
+		expect(levelState.document.tilemap?.layers[0]?.name).toBe('Foreground');
+		expect(removeTilemapLayer(0)).toBe(true);
+		expect(resizeTilemapGrid(5, 4)).toBe(true);
+		expect(updateTilemapCollision('bound-1', { oneWay: true })).toBe(true);
+		expect(levelState.document.tilemap?.collision[0]?.oneWay).toBe(true);
+
+		expect(undoLevel()).toBe(true);
+		expect(levelState.document.tilemap?.collision[0]?.oneWay).toBeUndefined();
+		expect(levelCanRedo()).toBe(true);
+		expect(redoLevel()).toBe(true);
+		expect(levelState.document.tilemap?.collision[0]?.oneWay).toBe(true);
+	});
+
+	it('adapts Level Builder toolbar actions and switches to editor:front for tilemap documents', () => {
+		const tileDoc = makeDoc();
+		const plainDoc: LevelDocument = { version: 2, solids: [], doodads: [], entities: [] };
+
+		expect(resolvedModeContext('level-builder-mesh', tileDoc)).toContain('draw-collision-box');
+		expect(resolvedModeContext('level-builder-mesh', tileDoc)).not.toContain('draw-brush');
+		expect(resolvedModeContext('level-builder-mesh', plainDoc)).toContain('draw-brush');
+
+		expect(resolvedModeContext('level-builder-decoration', tileDoc)).toContain('tile-paint');
+		expect(resolvedModeContext('level-builder-decoration', tileDoc)).toContain('tile-fill');
+		expect(resolvedModeContext('level-builder-navigation', tileDoc)).toContain(
+			'toggle-collision-overlay'
+		);
+
+		expect(cameraIdForPreset('front')).toBe('editor:front');
+
+		harnessModeState.id = null;
+		setViewPreset('game');
+		applyHarnessMode('level-builder-decoration');
+		expect(viewState.preset).toBe('front');
+
+		applyHarnessMode('game-preview');
+		expect(viewState.preset).toBe('game');
+	});
+});

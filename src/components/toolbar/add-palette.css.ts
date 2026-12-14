@@ -455,4 +455,125 @@ export const addPaletteCSS = `
 .zylem-property-value.zylem-mono {
 	font-family: var(--zylem-font-family-mono);
 }
+
+.zylem-tilemap-grid {
+	display: grid;
+	gap: 3px;
+	padding: 4px;
+	border-radius: 6px;
+	background: rgba(0, 0, 0, 0.25);
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	max-height: 260px;
+	overflow-y: auto;
+}
+
+.zylem-tilemap-cell {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	border-radius: 3px;
+	background: rgba(255, 255, 255, 0.04);
+	cursor: pointer;
+	overflow: hidden;
+}
+
+.zylem-tilemap-cell:hover {
+	border-color: rgba(255, 255, 255, 0.4);
+}
+
+.zylem-tilemap-cell.is-selected {
+	border-color: #38bdf8;
+	box-shadow: 0 0 0 1px #38bdf8 inset;
+}
+
+.zylem-tilemap-cell.is-solid {
+	border-color: rgba(56, 189, 248, 0.75);
+}
+
+.zylem-tilemap-cell.is-oneway {
+	border-color: rgba(245, 158, 11, 0.85);
+}
+
+.zylem-tilemap-cell__sprite {
+	display: block;
+	width: 100%;
+	height: 100%;
+	image-rendering: pixelated;
+}
+
+.zylem-tilemap-cell__badge {
+	position: absolute;
+	right: 1px;
+	bottom: 1px;
+	padding: 0 3px;
+	font-size: 9px;
+	font-weight: 700;
+	line-height: 1.3;
+	border-radius: 2px;
+	color: #090d16;
+	pointer-events: none;
+}
+
+.zylem-tilemap-cell__badge.is-solid {
+	background: #38bdf8;
+}
+
+.zylem-tilemap-cell__badge.is-oneway {
+	background: #f59e0b;
+}
+
+.zylem-tilemap-brush-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.zylem-tilemap-brush-preview {
+	flex-shrink: 0;
+	width: 42px;
+	height: 42px;
+	border-radius: 4px;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	background: rgba(0, 0, 0, 0.35);
+	overflow: hidden;
+}
+
+.zylem-tilemap-layer-item {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.zylem-tilemap-layer-controls {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 4px 4px;
+}
+
+.zylem-tilemap-inspector {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.zylem-tilemap-vertices {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.zylem-tilemap-vertex-row {
+	display: grid;
+	grid-template-columns: 24px 1fr 1fr auto;
+	gap: 4px;
+	align-items: center;
+	font-size: 11px;
+}
 `;

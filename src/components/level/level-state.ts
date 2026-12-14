@@ -21,6 +21,8 @@ import {
 	DEFAULT_DRAW_SHAPE,
 	DEFAULT_TERRAIN_BRUSH,
 	DEFAULT_TERRAIN_CELLS,
+	DEFAULT_TILE_BRUSH,
+	decodeTileCell,
 	type GameToEditorMessages,
 	type LevelDocument,
 	type LevelDrawShape,
@@ -33,7 +35,11 @@ import {
 	type LevelSelectPayload,
 	type LevelTexture,
 	MAX_TERRAIN_CELLS,
+	rotateTileFlagsCW,
 	type TerrainBrushSettings,
+	type TileAtlasCollisionSpec,
+	type TileBrushSettings,
+	type TileCollision,
 } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
 import { sendLevelClose, sendLevelPlay, sendLevelSync } from '../../bridge/commands';
@@ -59,6 +65,20 @@ import {
 	withEntityFields,
 } from './level-document';
 import { ownersOf, pickElements, pickObjects } from './level-selection';
+import {
+	addTileCollision,
+	addTileLayer,
+	deleteTileCollisions,
+	hasTileCollision,
+	removeTileLayer,
+	reorderTileLayer,
+	resizeTilemap,
+	setAtlasTileCollision,
+	type TileCollisionPatch,
+	type TilemapLayerPatch,
+	updateTileCollision,
+	updateTileLayer,
+} from './tilemap-document';
 
 export type {
 	LevelDocument,
@@ -71,6 +91,7 @@ export type {
 	LevelSpawnKind as SpawnKind,
 } from '@zylem/bridge';
 export { layerOf } from './level-document';
+export { isTilemapLevel } from './tilemap-document';
 
 const MAX_LEVEL_HISTORY = 100;
 export const DEFAULT_SUBDIVIDE_TILE = 4;
@@ -104,6 +125,10 @@ export interface LevelState {
 	/** What the UV brush lays on a face. `null` takes the texture off. */
 	paintSurface: BrushSurface | null;
 	terrainBrush: TerrainBrushSettings;
+	/** Active 2D tile brush (layer, GID, and orthogonal flip flags). */
+	tileBrush: TileBrushSettings;
+	/** Show edit-time 2D tilemap collision & passability overlay. */
+	showTileCollision: boolean;
 	undoDepth: number;
 	redoDepth: number;
 	undoLabel: string | null;
@@ -145,6 +170,8 @@ export const levelState = proxy<LevelState>({
 	subdivideTile: DEFAULT_SUBDIVIDE_TILE,
 	paintSurface: null,
 	terrainBrush: { ...INITIAL_TERRAIN_BRUSH },
+	tileBrush: { ...DEFAULT_TILE_BRUSH },
+	showTileCollision: true,
 	undoDepth: 0,
 	redoDepth: 0,
 	undoLabel: null,
@@ -338,6 +365,10 @@ export function syncLevelDocument(): void {
 		drawShape: { ...levelState.drawShape },
 		paintSurface: tools ? levelPaintSurface() : null,
 		terrainBrush: { ...levelState.terrainBrush, tag: levelState.terrainBrush.tag?.trim() || null },
+		tileBrush: { ...levelState.tileBrush },
+		showTileCollision: tools && levelState.showTileCollision,
+		selectedCollisionId:
+			levelState.selectedIds.find((id) => hasTileCollision(levelState.document, id)) ?? null,
 		tools,
 	});
 }
@@ -539,7 +570,13 @@ export function clearLevelSelection(): boolean {
 const GESTURE_LABELS: Record<
 	Exclude<
 		LevelGesture['kind'],
-		'primitive' | 'element-move' | 'element-delete' | 'transform' | 'paint' | 'terrain-stroke'
+		| 'primitive'
+		| 'element-move'
+		| 'element-delete'
+		| 'transform'
+		| 'paint'
+		| 'terrain-stroke'
+		| 'tile-paint'
 	>,
 	string
 > = {
@@ -552,6 +589,10 @@ const GESTURE_LABELS: Record<
 	spawn: 'Place spawn',
 	trigger: 'Place trigger',
 	delete: 'Delete',
+	'tile-eyedropper': 'Sample tile',
+	'collision-add': 'Add collision bound',
+	'collision-update': 'Edit collision bound',
+	'collision-delete': 'Delete collision bound',
 };
 
 const PRIMITIVE_LABELS = {
@@ -589,6 +630,10 @@ export function levelGestureLabel(gesture: LevelGesture): string {
 			return TRANSFORM_LABELS[gesture.transform.kind];
 		case 'paint':
 			return gesture.surface ? 'Paint texture' : 'Clear texture';
+		case 'tile-paint':
+			return gesture.cells.length > 0 && gesture.cells.every((cell) => cell.gid === 0)
+				? 'Erase tiles'
+				: 'Paint tiles';
 		default:
 			return GESTURE_LABELS[gesture.kind];
 	}
@@ -617,6 +662,9 @@ function nextDocumentId(): string {
 /** A rejected gesture syncs the document back to restore the preview. */
 export function applyIncomingGesture(gesture: LevelGesture): boolean {
 	if (!levelState.active) return false;
+	if (gesture.kind === 'tile-eyedropper') {
+		return sampleTileFromLayer(gesture.layerIndex, gesture.col, gesture.row);
+	}
 	const edit = applyLevelGesture(
 		levelState.document,
 		gesture,
@@ -629,6 +677,23 @@ export function applyIncomingGesture(gesture: LevelGesture): boolean {
 		return false;
 	}
 	commitEdit(levelGestureLabel(gesture), edit);
+	return true;
+}
+
+function sampleTileFromLayer(layerIndex: number, col: number, row: number): boolean {
+	const layer = levelState.document.tilemap?.layers[layerIndex];
+	if (!layer || col < 0 || row < 0 || col >= layer.width || row >= layer.height) return false;
+	const raw = layer.cells[row * layer.width + col] ?? 0;
+	const decoded = decodeTileCell(raw);
+	if (decoded.gid <= 0) return false;
+	levelState.tileBrush = {
+		layerIndex,
+		gid: decoded.gid,
+		flipH: decoded.flipH,
+		flipV: decoded.flipV,
+		flipD: decoded.flipD,
+	};
+	syncLevelDocument();
 	return true;
 }
 
@@ -840,10 +905,29 @@ function replaceLevelDocument(document: LevelDocument): void {
 	levelState.document = cloneLevelDocument(document);
 	levelState.selectedIds = [];
 	levelState.selectedElements = [];
+	normalizeTileBrush(levelState.document);
 	undoStack.length = 0;
 	redoStack.length = 0;
 	markLevelSaved();
 	publishHistory();
+}
+
+function normalizeTileBrush(document: LevelDocument): void {
+	const map = document.tilemap;
+	if (!map) return;
+	const maxLayer = Math.max(0, map.layers.length - 1);
+	const layerIndex = Math.min(maxLayer, Math.max(0, levelState.tileBrush.layerIndex));
+	const firstAtlas = map.atlases[0];
+	const validGid = map.atlases.some(
+		(atlas) =>
+			levelState.tileBrush.gid >= atlas.firstGid &&
+			levelState.tileBrush.gid < atlas.firstGid + atlas.count
+	);
+	levelState.tileBrush = {
+		...levelState.tileBrush,
+		layerIndex,
+		gid: validGid ? levelState.tileBrush.gid : (firstAtlas?.firstGid ?? 1),
+	};
 }
 
 /** Test hook. Does not talk to the game. */
@@ -867,6 +951,8 @@ export function resetLevelEditor(): void {
 	levelState.subdivideTile = DEFAULT_SUBDIVIDE_TILE;
 	levelState.paintSurface = null;
 	levelState.terrainBrush = { ...INITIAL_TERRAIN_BRUSH };
+	levelState.tileBrush = { ...DEFAULT_TILE_BRUSH };
+	levelState.showTileCollision = true;
 	undoStack.length = 0;
 	redoStack.length = 0;
 	markLevelSaved();
@@ -888,4 +974,160 @@ export function setLevelNavigation(navigation: LevelNavigation, label = 'Edit na
 		selectIds: [...levelState.selectedIds],
 		selectElements: cloneElements(levelState.selectedElements),
 	});
+}
+
+/** Update the active 2D tile brush (layer, GID, or flip flags). Not an undo step. */
+export function setTileBrush(patch: Partial<TileBrushSettings>): void {
+	const map = levelState.document.tilemap;
+	const maxLayer = map ? Math.max(0, map.layers.length - 1) : 0;
+	const nextLayer =
+		patch.layerIndex !== undefined
+			? Math.min(maxLayer, Math.max(0, Math.round(patch.layerIndex)))
+			: levelState.tileBrush.layerIndex;
+	levelState.tileBrush = {
+		...levelState.tileBrush,
+		...patch,
+		layerIndex: nextLayer,
+	};
+	if (levelState.active) syncLevelDocument();
+}
+
+export function toggleTileBrushFlip(axis: 'flipH' | 'flipV'): void {
+	setTileBrush({ [axis]: !levelState.tileBrush[axis] });
+}
+
+export function rotateTileBrushCW(): void {
+	const rotated = rotateTileFlagsCW(
+		levelState.tileBrush.flipH,
+		levelState.tileBrush.flipV,
+		levelState.tileBrush.flipD
+	);
+	setTileBrush(rotated);
+}
+
+export function setShowTileCollision(show: boolean): void {
+	if (levelState.showTileCollision === show) return;
+	levelState.showTileCollision = show;
+	if (levelState.active) syncLevelDocument();
+}
+
+export function toggleShowTileCollision(): void {
+	setShowTileCollision(!levelState.showTileCollision);
+}
+
+export function setAtlasCollisionEntry(
+	atlasIndex: number,
+	localId: number,
+	spec: TileAtlasCollisionSpec
+): boolean {
+	const next = setAtlasTileCollision(levelState.document, atlasIndex, localId, spec);
+	if (!next) return false;
+	commitEdit('Edit tile collision', {
+		document: next,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	return true;
+}
+
+export function addTilemapLayer(options?: { name?: string }): boolean {
+	const next = addTileLayer(levelState.document, options);
+	if (!next) return false;
+	const newIndex = Math.max(0, (next.tilemap?.layers.length ?? 1) - 1);
+	levelState.tileBrush = { ...levelState.tileBrush, layerIndex: newIndex };
+	commitEdit('Add tile layer', {
+		document: next,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	return true;
+}
+
+export function removeTilemapLayer(layerIndex: number): boolean {
+	const next = removeTileLayer(levelState.document, layerIndex);
+	if (!next) return false;
+	const maxLayer = Math.max(0, (next.tilemap?.layers.length ?? 1) - 1);
+	if (levelState.tileBrush.layerIndex > maxLayer) {
+		levelState.tileBrush = { ...levelState.tileBrush, layerIndex: maxLayer };
+	}
+	commitEdit('Remove tile layer', {
+		document: next,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	return true;
+}
+
+export function reorderTilemapLayer(fromIndex: number, toIndex: number): boolean {
+	const next = reorderTileLayer(levelState.document, fromIndex, toIndex);
+	if (!next) return false;
+	if (levelState.tileBrush.layerIndex === fromIndex) {
+		levelState.tileBrush = { ...levelState.tileBrush, layerIndex: toIndex };
+	}
+	commitEdit('Reorder tile layer', {
+		document: next,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	return true;
+}
+
+export function updateTilemapLayer(
+	layerIndex: number,
+	patch: TilemapLayerPatch,
+	label = 'Edit tile layer'
+): boolean {
+	const next = updateTileLayer(levelState.document, layerIndex, patch);
+	if (!next) return false;
+	commitEdit(label, {
+		document: next,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	return true;
+}
+
+export function resizeTilemapGrid(width: number, height: number): boolean {
+	const next = resizeTilemap(levelState.document, width, height);
+	if (!next) return false;
+	commitEdit('Resize tilemap', {
+		document: next,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	return true;
+}
+
+export function addTilemapCollision(shape: TileCollision): boolean {
+	const added = addTileCollision(levelState.document, shape, nextDocumentId);
+	if (!added) return false;
+	commitEdit('Add collision bound', {
+		document: added.document,
+		selectIds: [added.id],
+	});
+	return true;
+}
+
+export function updateTilemapCollision(
+	id: string,
+	patch: TileCollisionPatch,
+	label = 'Edit collision bound'
+): boolean {
+	const next = updateTileCollision(levelState.document, id, patch);
+	if (!next) return false;
+	commitEdit(label, {
+		document: next,
+		selectIds: [id],
+	});
+	return true;
+}
+
+export function deleteTilemapCollision(id: string): boolean {
+	const tilemap = deleteTileCollisions(levelState.document, new Set([id]));
+	if (!tilemap) return false;
+	commitEdit('Delete collision bound', {
+		document: { ...levelState.document, tilemap },
+		selectIds: levelState.selectedIds.filter((selected) => selected !== id),
+	});
+	return true;
 }

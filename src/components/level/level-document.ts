@@ -41,6 +41,15 @@ import {
 	subdivideBrush,
 	translateBrush,
 } from '@zylem/bridge';
+import {
+	addTileCollision,
+	deleteTileCollisions,
+	duplicateTileCollisions,
+	hasTileCollision,
+	paintTileCells,
+	transformTileCollisions,
+	updateTileCollision,
+} from './tilemap-document';
 
 export interface LevelEdit {
 	document: LevelDocument;
@@ -74,6 +83,7 @@ export function cloneLevelDocument(document: LevelDocument): LevelDocument {
 export function layerOf(document: LevelDocument, id: string): LevelLayerId | null {
 	if (document.solids.some((solid) => solid.id === id)) return 'solid';
 	if (document.terrain?.some((plane) => plane.id === id)) return 'solid';
+	if (hasTileCollision(document, id)) return 'solid';
 	if (document.doodads.some((doodad) => doodad.id === id)) return 'doodad';
 	if (document.entities.some((entity) => entity.id === id)) return 'entity';
 	return null;
@@ -281,6 +291,36 @@ export function applyLevelGesture(
 			return deleteSolidElements(document, gesture.elements);
 		case 'paint':
 			return paintFaces(document, gesture.faces, gesture.surface, selectedIds, selectedElements);
+		case 'tile-paint': {
+			const next = paintTileCells(document, gesture.layerIndex, gesture.cells);
+			if (!next) return null;
+			return {
+				document: next,
+				selectIds: [...selectedIds],
+				selectElements: selectedElements.map(copyRef),
+			};
+		}
+		case 'collision-add': {
+			const added = addTileCollision(document, gesture.shape, nextId);
+			if (!added) return null;
+			return { document: added.document, selectIds: [added.id] };
+		}
+		case 'collision-update': {
+			const next = updateTileCollision(document, gesture.id, {
+				points: gesture.points,
+				oneWay: gesture.oneWay,
+			});
+			if (!next) return null;
+			return { document: next, selectIds: [gesture.id] };
+		}
+		case 'collision-delete': {
+			const tilemap = deleteTileCollisions(document, new Set([gesture.id]));
+			if (!tilemap) return null;
+			return {
+				document: { ...document, tilemap },
+				selectIds: selectedIds.filter((selected) => selected !== gesture.id),
+			};
+		}
 		default:
 			return null;
 	}
@@ -550,10 +590,17 @@ function transformObjects(
 		if (!planes) return null;
 		solids.push({ ...solid, planes });
 	}
+	const wantsTileCollision = selectIds.some((id) => hasTileCollision(document, id));
+	const nextTilemap = wantsTileCollision
+		? transformTileCollisions(document, wanted, transform)
+		: undefined;
+	if (wantsTileCollision && !nextTilemap) return null;
+
 	return {
 		document: {
 			...document,
 			solids,
+			...(nextTilemap && { tilemap: nextTilemap }),
 			...(document.terrain && {
 				terrain: document.terrain.map((plane) =>
 					wanted.has(plane.id) ? { ...plane, pose: transformPose(plane.pose, transform) } : plane
@@ -799,12 +846,17 @@ export function duplicateObjects(
 			id: nextId(),
 			pose: transformPose(plane.pose, move),
 		}));
-	const selectIds = [...solids, ...doodads, ...entities, ...terrain].map((copy) => copy.id);
+	const duplicatedCollisions = duplicateTileCollisions(document, wanted, offset, nextId);
+	const selectIds = [
+		...[...solids, ...doodads, ...entities, ...terrain].map((copy) => copy.id),
+		...(duplicatedCollisions?.selectIds ?? []),
+	];
 	if (selectIds.length === 0) return null;
 	return {
 		document: {
 			...document,
 			solids: [...document.solids, ...solids],
+			...(duplicatedCollisions && { tilemap: duplicatedCollisions.tilemap }),
 			...(terrain.length > 0 && { terrain: [...(document.terrain ?? []), ...terrain] }),
 			doodads: [...document.doodads, ...doodads],
 			entities: [...document.entities, ...entities],
@@ -863,16 +915,25 @@ export function deleteObjects(document: LevelDocument, ids: readonly string[]): 
 	const doodads = document.doodads.filter((entry) => !drop.has(entry.id));
 	const entities = document.entities.filter((entry) => !drop.has(entry.id));
 	const terrain = document.terrain?.filter((entry) => !drop.has(entry.id));
+	const nextTilemap = deleteTileCollisions(document, drop);
 	if (
 		solids.length === document.solids.length &&
 		terrain?.length === document.terrain?.length &&
 		doodads.length === document.doodads.length &&
-		entities.length === document.entities.length
+		entities.length === document.entities.length &&
+		!nextTilemap
 	) {
 		return null;
 	}
 	return {
-		document: { ...document, solids, doodads, entities, ...(terrain && { terrain }) },
+		document: {
+			...document,
+			solids,
+			doodads,
+			entities,
+			...(terrain && { terrain }),
+			...(nextTilemap && { tilemap: nextTilemap }),
+		},
 		selectIds: [],
 	};
 }
@@ -898,6 +959,7 @@ export interface EntityFieldPatch {
 	name?: string;
 	spawnKind?: string;
 	archetype?: string;
+	action?: string;
 	size?: BridgeVec3;
 }
 
@@ -909,6 +971,10 @@ export function withEntityFields(
 	const props = { ...entity.props };
 	if (patch.spawnKind !== undefined) props.spawnKind = patch.spawnKind;
 	if (patch.archetype !== undefined) props.archetype = patch.archetype;
+	if (patch.action !== undefined) {
+		if (patch.action) props.action = patch.action;
+		else delete props.action;
+	}
 	if (patch.size) props.size = { ...patch.size };
 	return {
 		...entity,
