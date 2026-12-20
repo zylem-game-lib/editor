@@ -45,11 +45,11 @@ importers:
         specifier: npm:typescript@7.0.2
         version: typescript@7.0.2
       '@zylem/behaviors':
-        specifier: ^0.9.8
-        version: 0.9.8(three@0.187.0)
+        specifier: ^0.9.10
+        version: 0.9.10(three@0.187.0)
       '@zylem/game-lib':
-        specifier: ^0.12.8
-        version: 0.12.8(@types/three@0.187.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.187.0)(valtio@2.3.2)
+        specifier: ^0.12.10
+        version: 0.12.10(@types/three@0.187.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.187.0)(valtio@2.3.2)
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -215,6 +215,10 @@ packages:
 
   '@babel/runtime@7.29.19':
     resolution: {integrity: sha512-+JezpAGYSxs8/Yd+4fNxF/LkLzqd/YXn6RGpTsU4peX1EhXkUUYJ/A4fgEDh74BRCaznV/1jaN7ovUS+xN/Hbg==}
+    engines: {node: '>=6.9.0'}
+
+  '@babel/runtime@7.29.20':
+    resolution: {integrity: sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ==}
     engines: {node: '>=6.9.0'}
 
   '@babel/template@7.29.7':
@@ -1537,8 +1541,8 @@ packages:
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
 
-  '@zylem/behaviors@0.9.8':
-    resolution: {integrity: sha512-IkFDGYk1Tb5j4ABJDWa/SN4f2QTbAGk2RPTKrFQ1PS8+47TkgzzVEfYslH0mY5b2B5W9rPy/9zfce1gNppWCHQ==}
+  '@zylem/behaviors@0.9.10':
+    resolution: {integrity: sha512-iRKBeL7mgYLT7s+yYvKReuZ9OjttelonfsOfS3xaGiB1ojq/vwXM0jU0LJ9rFReoMaTpUapgt3YfCOp6VpGrlA==}
     engines: {node: '>=22.12.0', pnpm: '>=10.32.1'}
     peerDependencies:
       three: 0.187.0
@@ -1546,8 +1550,8 @@ packages:
   '@zylem/bridge@0.10.4':
     resolution: {integrity: sha512-ZqPoTzPUzp8yadPveHWZAuFqnQThnou7vxu0g0DVH2svzNSE7uRmXydQG612qdX3G78ch1HpGbm6VQ5i9y4GkQ==}
 
-  '@zylem/game-lib@0.12.8':
-    resolution: {integrity: sha512-SsEMmD36kSUstNYvGN5BmUWeBmMkOSiNLIjsMZje4+ydGgTdtxhIHsVgXeWYAxLOztsg7W+1JFNlSxuvUmKKPw==}
+  '@zylem/game-lib@0.12.10':
+    resolution: {integrity: sha512-g3Vkb1Tz1npJRxwIb7DyBJgLuLNmzdc8uR7OH0y401sqPhNZr7yrCx5l7bbWbIL5FhL+yu2Baj8wsvUrGjaz9Q==}
     peerDependencies:
       howler: ^2.2.4
       nanoid: ^5.1.5
@@ -2089,8 +2093,8 @@ packages:
     resolution: {integrity: sha512-yau8yJdTt989Mm0Bd/236QnzEiPf2xLLTqUZRUJOo/3CB078LSwzei343DgtJVmfJKJE3TMINY1u42SQsP6mXw==}
     engines: {node: '>=14.0.0'}
 
-  tone@15.5.80:
-    resolution: {integrity: sha512-t+NtupZoCKeLIhnZ1boqwu0ZiergqW+EZ+jwplwFi1U8OyI7kJJmRimgE+IZ00//FJ2KkhRAGYPQaNqzIvUWGQ==}
+  tone@15.5.86:
+    resolution: {integrity: sha512-DteY3UpkB/JX8x1UkFo1CeLnLL2OO+eFV+uyeWCvFzHhmLq3DW3jCQc9uiNtfxk2z51vLAB4QvBTMYN3hQ/ssA==}
 
   tree-kill@1.2.2:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
@@ -2490,6 +2494,8 @@ snapshots:
       - supports-color
 
   '@babel/runtime@7.29.19': {}
+
+  '@babel/runtime@7.29.20': {}
 
   '@babel/template@7.29.7':
     dependencies:
@@ -3397,7 +3403,7 @@ snapshots:
 
   '@webgpu/types@0.1.74': {}
 
-  '@zylem/behaviors@0.9.8(three@0.187.0)':
+  '@zylem/behaviors@0.9.10(three@0.187.0)':
     dependencies:
       '@dgreenheck/three-pinata': 2.0.1(three@0.187.0)
       '@zylem/runtime': 0.9.4
@@ -3411,7 +3417,7 @@ snapshots:
 
   '@zylem/bridge@0.10.4': {}
 
-  '@zylem/game-lib@0.12.8(@types/three@0.187.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.187.0)(valtio@2.3.2)':
+  '@zylem/game-lib@0.12.10(@types/three@0.187.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.187.0)(valtio@2.3.2)':
     dependencies:
       '@dgreenheck/three-pinata': 2.0.1(three@0.187.0)
       '@pmndrs/sky': 0.6.0(three@0.187.0)
@@ -3419,7 +3425,7 @@ snapshots:
       '@sinclair/typebox': 0.34.52
       '@types/howler': 2.2.13
       '@webgpu/types': 0.1.74
-      '@zylem/behaviors': 0.9.8(three@0.187.0)
+      '@zylem/behaviors': 0.9.10(three@0.187.0)
       '@zylem/bridge': 0.10.4
       comlink: 4.4.2
       howler: 2.2.4
@@ -3429,7 +3435,7 @@ snapshots:
       recast-navigation: 0.44.0
       stats.js: 0.17.0
       three: 0.187.0
-      tone: 15.5.80
+      tone: 15.5.86
       typescript-fsm: 1.6.0
       valtio: 2.3.2
     optionalDependencies:
@@ -3465,7 +3471,7 @@ snapshots:
 
   automation-events@7.1.19:
     dependencies:
-      '@babel/runtime': 7.29.19
+      '@babel/runtime': 7.29.20
       tslib: 2.9.1
 
   babel-plugin-jsx-dom-expressions@0.40.10(@babel/core@7.29.7):
@@ -3970,7 +3976,7 @@ snapshots:
 
   standardized-audio-context@25.3.77:
     dependencies:
-      '@babel/runtime': 7.29.19
+      '@babel/runtime': 7.29.20
       automation-events: 7.1.19
       tslib: 2.9.1
 
@@ -4013,7 +4019,7 @@ snapshots:
 
   tinyrainbow@3.1.1: {}
 
-  tone@15.5.80:
+  tone@15.5.86:
     dependencies:
       standardized-audio-context: 25.3.77
       tslib: 2.9.1

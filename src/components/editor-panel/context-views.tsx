@@ -1,5 +1,5 @@
-import { EmptyState, Separator } from '@zylem/ui/components';
-import { type Component, For, Show } from 'solid-js';
+import { Button, EmptyState, Separator } from '@zylem/ui/components';
+import { type Component, createSignal, For, onMount, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { sendEntityFocus, sendEntitySelect } from '../../bridge/editor-bridge';
 import type { BaseEntityInterface } from '../../types';
@@ -82,9 +82,19 @@ function selectHudEntity(entity: Partial<BaseEntityInterface>): void {
 const HudCreatorView: Component = () => {
 	const { stage } = useEditor();
 	const hudEntities = () => stage.entities.filter((entity) => entity.hud === true);
+	let panel!: HTMLDivElement;
+	const [canEdit, setCanEdit] = createSignal(false);
+	onMount(() => {
+		const root = panel.getRootNode();
+		setCanEdit(root instanceof ShadowRoot && root.host.hasAttribute('enable-hud-editor'));
+	});
+	const edit = () => panel.dispatchEvent(new CustomEvent('zylem-editor-hud', { bubbles: true, composed: true }));
 
 	return (
-		<div class="panel-content">
+		<div ref={panel} class="panel-content">
+			<Show when={canEdit()}>
+				<Button onClick={edit}>Arrange and animate</Button>
+			</Show>
 			<Show
 				when={hudEntities().length > 0}
 				fallback={
