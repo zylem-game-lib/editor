@@ -7,7 +7,7 @@ settings:
 overrides:
   '@types/three': 0.188.0
   three: 0.188.0
-  '@zylem/bridge': ^0.10.4
+  '@zylem/bridge': ^0.10.5
 
 importers:
 
@@ -20,8 +20,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.10(solid-js@1.9.15)
       '@zylem/bridge':
-        specifier: ^0.10.4
-        version: 0.10.4
+        specifier: ^0.10.5
+        version: 0.10.5
       '@zylem/ui':
         specifier: ^0.9.14
         version: 0.9.14(solid-js@1.9.15)
@@ -48,8 +48,8 @@ importers:
         specifier: ^0.9.10
         version: 0.9.10(three@0.188.0)
       '@zylem/game-lib':
-        specifier: ^0.12.15
-        version: 0.12.15(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)
+        specifier: ^0.12.16
+        version: 0.12.16(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -1553,11 +1553,11 @@ packages:
     peerDependencies:
       three: 0.188.0
 
-  '@zylem/bridge@0.10.4':
-    resolution: {integrity: sha512-ZqPoTzPUzp8yadPveHWZAuFqnQThnou7vxu0g0DVH2svzNSE7uRmXydQG612qdX3G78ch1HpGbm6VQ5i9y4GkQ==}
+  '@zylem/bridge@0.10.5':
+    resolution: {integrity: sha512-iKxdiBS6ljG8+5tir1DcAEKUXRBjjLU+xdFhF1307wPij/Fm/RX5SXeqDLAXBZnHK/vQZMFO2B2gt4y0IeQVmw==}
 
-  '@zylem/game-lib@0.12.15':
-    resolution: {integrity: sha512-IieqgHUq+J2aEObrAdAHSSYfcv2XdoEB2Nti8nUjGuPbceCeV9ZihMJge4G5jToJaTyNdaeBmepOdAFCMvTYTA==}
+  '@zylem/game-lib@0.12.16':
+    resolution: {integrity: sha512-WsfFNBMBaPX1cdVRG1l4Esu+lNpYDhB7c8sg+ARursOrFM5tUFOZsDkACdy3M9jNzps4pEAFynw8c+XILgGCjQ==}
     peerDependencies:
       howler: ^2.2.4
       nanoid: ^5.1.5
@@ -2099,8 +2099,8 @@ packages:
     resolution: {integrity: sha512-yau8yJdTt989Mm0Bd/236QnzEiPf2xLLTqUZRUJOo/3CB078LSwzei343DgtJVmfJKJE3TMINY1u42SQsP6mXw==}
     engines: {node: '>=14.0.0'}
 
-  tone@15.5.86:
-    resolution: {integrity: sha512-DteY3UpkB/JX8x1UkFo1CeLnLL2OO+eFV+uyeWCvFzHhmLq3DW3jCQc9uiNtfxk2z51vLAB4QvBTMYN3hQ/ssA==}
+  tone@15.5.88:
+    resolution: {integrity: sha512-DLTq2uiYK18ZABKC8N9r/z0yQ6PjucWnLYrQATdbzC9OfglPL3xOTpsRDnenlK5LjFYFr2eRQui+qmXu84V35Q==}
 
   tree-kill@1.2.2:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
@@ -3433,9 +3433,9 @@ snapshots:
       - '@types/react'
       - react
 
-  '@zylem/bridge@0.10.4': {}
+  '@zylem/bridge@0.10.5': {}
 
-  '@zylem/game-lib@0.12.15(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)':
+  '@zylem/game-lib@0.12.16(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)':
     dependencies:
       '@dgreenheck/three-pinata': 2.0.1(three@0.188.0)
       '@pmndrs/sky': 0.6.0(three@0.188.0)
@@ -3444,7 +3444,7 @@ snapshots:
       '@types/howler': 2.2.13
       '@webgpu/types': 0.1.74
       '@zylem/behaviors': 0.9.12(three@0.188.0)
-      '@zylem/bridge': 0.10.4
+      '@zylem/bridge': 0.10.5
       comlink: 4.4.2
       howler: 2.2.4
       idb-keyval: 6.3.0
@@ -3453,7 +3453,7 @@ snapshots:
       recast-navigation: 0.44.0
       stats.js: 0.17.0
       three: 0.188.0
-      tone: 15.5.86
+      tone: 15.5.88
       typescript-fsm: 1.6.0
       valtio: 2.3.2
     optionalDependencies:
@@ -4037,7 +4037,7 @@ snapshots:
 
   tinyrainbow@3.1.1: {}
 
-  tone@15.5.86:
+  tone@15.5.88:
     dependencies:
       standardized-audio-context: 25.3.77
       tslib: 2.9.1
