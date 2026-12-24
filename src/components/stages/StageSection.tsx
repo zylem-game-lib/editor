@@ -14,7 +14,13 @@ export const StageSection: Component = () => {
 		<div class="panel-content">
 			<Show when={stage.config}>
 				<section class="zylem-property-list">
-					<PropertyRow label="ID" value={stage.config?.id} />
+					<Show when={stage.config?.name}>
+						<PropertyRow label="Name" value={stage.config?.name} />
+					</Show>
+					<Show when={stage.config?.uuid}>
+						<PropertyRow label="UUID" value={stage.config?.uuid} valueClass="zylem-mono" />
+					</Show>
+					<PropertyRow label="Runtime ID" value={stage.config?.id} valueClass="zylem-mono" />
 					<PropertyRow label="Background" value={stage.config?.backgroundColor} />
 					<Show when={stage.config?.backgroundImage}>
 						<PropertyRow label="Image" value={stage.config?.backgroundImage ?? ''} isPath={true} />

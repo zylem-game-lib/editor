@@ -13,14 +13,7 @@ import { adoptInlineThumbnails, replaceEntities } from './sync-entities';
 export function applyStageSnapshot(snapshot: StageSnapshotPayload): void {
 	if (stageState.config?.id !== snapshot.stage?.id) resetNavigationState();
 	if (snapshot.stage) {
-		stageState.config = {
-			id: snapshot.stage.id,
-			backgroundColor: snapshot.stage.backgroundColor,
-			backgroundImage: snapshot.stage.backgroundImage,
-			gravity: snapshot.stage.gravity,
-			inputs: snapshot.stage.inputs,
-			variables: snapshot.stage.variables,
-		};
+		stageState.config = { ...snapshot.stage };
 		stageState.backgroundColor = snapshot.stage.backgroundColor;
 		stageState.backgroundImage = snapshot.stage.backgroundImage;
 		stageState.gravity = snapshot.stage.gravity;

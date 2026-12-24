@@ -28,6 +28,8 @@ export interface BaseEntityInterface {
 
 export interface StageConfigState {
 	id: string;
+	uuid?: string;
+	name?: string;
 	backgroundColor: string;
 	backgroundImage: string | null;
 	gravity: Vector3Like;

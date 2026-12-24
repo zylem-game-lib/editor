@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, type PluginOption } from 'vite';
 import solid from 'vite-plugin-solid';
 import { zylemVersionsPlugin } from './node_modules/@zylem/ui/vite/index.ts';
 
@@ -55,7 +55,9 @@ function gameLibImports(): string[] {
 // which Wrangler publishes. `outDir` is `site` so the published package
 // stays in `dist`.
 export default defineConfig({
-	plugins: [zylemVersionsPlugin(__dirname), solid()],
+	// Linked @zylem/ui resolves its own Vite copy, whose Plugin type does not
+	// match this package's Vite. The runtime plugin is the same contract.
+	plugins: [zylemVersionsPlugin(__dirname) as PluginOption, solid()],
 	build: {
 		target: 'esnext',
 		outDir: 'site',

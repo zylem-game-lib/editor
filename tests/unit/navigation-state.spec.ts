@@ -30,6 +30,7 @@ import {
 	setNavigationSetting,
 } from '../../src/components/navigation/navigation-state';
 import { stageState } from '../../src/components/stages/stage-state';
+import { buildStageExport } from '../../src/components/stages/stage-export';
 import { disarmTools } from '../../src/components/toolbar/tool-shortcuts';
 import { selectTool } from '../../src/components/toolbar/toolbar-actions';
 
@@ -70,6 +71,23 @@ function asset(): NavigationAsset {
 	};
 }
 describe('navigation authoring', () => {
+	it('exports the stage identity while scoping navigation to each load', () => {
+		const identity = { uuid: 'pier', name: 'Lighthouse Pier' };
+		applyStageSnapshot({ stage: { ...stage('first'), ...identity }, entities: [] });
+		applyNavigationStatus({ stageId: 'first', state: 'ready', sourceHash: 'hash' });
+		expect(navigationState.state).toBe('ready');
+		applyStageSnapshot({ stage: { ...stage('second'), ...identity }, entities: [] });
+		expect(buildStageExport().stage).toMatchObject({ id: 'second', ...identity });
+		expect(navigationState.state).toBe('empty');
+		applyNavigationStatus({ stageId: 'first', state: 'ready', sourceHash: 'stale' });
+		expect(navigationState.state).toBe('empty');
+
+		applyStageSnapshot({ stage: stage('legacy'), entities: [] });
+		expect(buildStageExport().stage?.uuid).toBeUndefined();
+		expect(buildStageExport().stage?.name).toBeUndefined();
+		applyStageSnapshot({ stage: null, entities: [] });
+		expect(buildStageExport().stage).toBeNull();
+	});
 	it('keeps settings, annotations and baked data in save/load and undo history', () => {
 		bakeNavigation();
 		setNavigationSetting('agentRadius', 0.8);

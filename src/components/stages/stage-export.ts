@@ -32,6 +32,8 @@ export interface StageExport {
 	exportedAt: string;
 	stage: {
 		id: string;
+		uuid?: string;
+		name?: string;
 		backgroundColor: string;
 		backgroundImage: string | null;
 		gravity: Vector3Like;
@@ -62,6 +64,8 @@ export function buildStageExport(): StageExport {
 		stage: config
 			? {
 					id: config.id,
+					uuid: config.uuid,
+					name: config.name,
 					backgroundColor: config.backgroundColor,
 					backgroundImage: config.backgroundImage,
 					gravity: { ...config.gravity },

@@ -24,7 +24,13 @@
 		"isolatedModules": true,
 		"resolveJsonModule": true,
 		"declaration": true,
-		"sourceMap": true
+		"sourceMap": true,
+		"paths": {
+			// Linked Zylem packages must share the app's Three.js types.
+			"three": ["./node_modules/@types/three/build/three.module.d.ts"],
+			"three/webgpu": ["./node_modules/@types/three/build/three.webgpu.d.ts"],
+			"three/tsl": ["./node_modules/@types/three/build/three.tsl.d.ts"]
+		}
 	},
 	"include": ["src/**/*", "tests/**/*", "vite.config.ts", "vitest.config.ts", "tsup.config.ts"],
 	"exclude": ["node_modules", "dist"]
