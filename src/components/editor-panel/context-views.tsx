@@ -1,4 +1,4 @@
-import { Button, EmptyState, Separator } from '@zylem/ui/components';
+import { Accordion, Button, EmptyState } from '@zylem/ui/components';
 import { type Component, createSignal, For, onMount, Show } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { sendEntityFocus, sendEntitySelect } from '../../bridge/editor-bridge';
@@ -19,10 +19,13 @@ import {
 	MeshElementsView,
 	TerrainBrushView,
 } from '../level/LevelSection';
-import { isTilemapLevel, levelStore } from '../level/level-state';
 import { TilemapDecorationSection } from '../level/TilemapDecorationSection';
-import { TilemapMeshSection } from '../level/TilemapMeshSection';
-import { TilemapNavigationSection } from '../level/TilemapNavigationSection';
+import { TilemapLayersSection, TilemapMeshSection } from '../level/TilemapMeshSection';
+import {
+	TilemapObjectsSection,
+	TilemapPassabilitySection,
+	TilemapSelectedEntity,
+} from '../level/TilemapNavigationSection';
 import {
 	NavigationSection,
 	NavigationToolView,
@@ -33,40 +36,59 @@ import { TexturingSection } from '../texturing/TexturingSection';
 import { TransformSection } from '../transform/TransformSection';
 import type { SidePanelViewId } from './context-view';
 
-const StageEditorView: Component = () => (
-	<>
-		<StageSection />
-		<Separator />
-		<EntitiesSection />
-	</>
-);
-
-const LevelMeshView: Component = () => (
-	<Show when={isTilemapLevel(levelStore.document)} fallback={<LevelSection />}>
-		<TilemapMeshSection />
-	</Show>
-);
-
-const MapNavigationView: Component = () => (
-	<Show when={isTilemapLevel(levelStore.document)} fallback={<NavigationSection />}>
-		<TilemapNavigationSection />
-	</Show>
-);
-
-const DecorationView: Component = () => (
-	<>
-		<Show when={isTilemapLevel(levelStore.document)} fallback={<TexturingSection />}>
-			<TilemapDecorationSection />
-		</Show>
-		<DoodadsListView />
-	</>
-);
-
 const EntityInspectorView: Component = () => (
 	<>
 		<TransformSection />
-		<Separator />
+		<Accordion
+			stack
+			items={[{ id: 'stage', title: 'Stage Details', content: () => <StageSection /> }]}
+		/>
 		<EntitiesSection />
+	</>
+);
+
+const Level2DView: Component = () => (
+	<div class="panel-content zylem-tilemap-panel">
+		<TilemapPassabilitySection />
+		<TilemapMeshSection />
+	</div>
+);
+
+const TileEditorView: Component = () => (
+	<>
+		<TilemapSelectedEntity />
+		<Accordion
+			stack
+			multiple
+			defaultValue={['brush']}
+			items={[
+				{ id: 'brush', title: 'Tile Painting', content: () => <TilemapDecorationSection /> },
+				{ id: 'layers', title: 'Map Size & Layers', content: () => <TilemapLayersSection /> },
+				{
+					id: 'objects',
+					title: 'Spawns, Triggers & Actors',
+					content: () => <TilemapObjectsSection />,
+				},
+			]}
+		/>
+	</>
+);
+
+const WorldMeshView: Component = () => (
+	<Accordion
+		multiple
+		defaultValue={['mesh', 'navigation']}
+		items={[
+			{ id: 'mesh', title: 'Mesh', content: () => <LevelSection /> },
+			{ id: 'navigation', title: 'Navigation', content: () => <NavigationSection /> },
+		]}
+	/>
+);
+
+const MaterialDecoratorView: Component = () => (
+	<>
+		<TexturingSection />
+		<DoodadsListView />
 	</>
 );
 
@@ -79,7 +101,7 @@ function selectHudEntity(entity: Partial<BaseEntityInterface>): void {
 	setDebugStore('debug', true);
 }
 
-const HudCreatorView: Component = () => {
+const HudView: Component = () => {
 	const { stage } = useEditor();
 	const hudEntities = () => stage.entities.filter((entity) => entity.hud === true);
 	let panel!: HTMLDivElement;
@@ -88,7 +110,8 @@ const HudCreatorView: Component = () => {
 		const root = panel.getRootNode();
 		setCanEdit(root instanceof ShadowRoot && root.host.hasAttribute('enable-hud-editor'));
 	});
-	const edit = () => panel.dispatchEvent(new CustomEvent('zylem-editor-hud', { bubbles: true, composed: true }));
+	const edit = () =>
+		panel.dispatchEvent(new CustomEvent('zylem-editor-hud', { bubbles: true, composed: true }));
 
 	return (
 		<div ref={panel} class="panel-content">
@@ -99,7 +122,7 @@ const HudCreatorView: Component = () => {
 				when={hudEntities().length > 0}
 				fallback={
 					<EmptyState title="No HUD elements">
-						HUD elements pinned to the viewport appear here for inspection and editing.
+						HUD elements pinned to the viewport appear here.
 					</EmptyState>
 				}
 			>
@@ -131,13 +154,13 @@ const HudCreatorView: Component = () => {
 };
 
 const VIEW_COMPONENTS: Record<SidePanelViewId, Component> = {
-	game: GameSection,
-	stage: StageEditorView,
-	'level-mesh': LevelMeshView,
-	navigation: MapNavigationView,
-	decoration: DecorationView,
-	hud: HudCreatorView,
-	'entity-inspector': EntityInspectorView,
+	'game-preview': GameSection,
+	'entity-editor': EntityInspectorView,
+	'hud-view': HudView,
+	'level-2d': Level2DView,
+	'tile-editor': TileEditorView,
+	'world-mesh': WorldMeshView,
+	'material-decorator': MaterialDecoratorView,
 	transform: TransformSection,
 	'draw-brush': DrawBrushView,
 	'terrain-brush': TerrainBrushView,

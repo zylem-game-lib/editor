@@ -120,6 +120,7 @@ describe('connectViewState', () => {
 			['iso-right-bottom', EDITOR_CAMERAS.isoRightBottom],
 			['iso-left-bottom', EDITOR_CAMERAS.isoLeftBottom],
 			['perspective', EDITOR_CAMERAS.perspective],
+			['front', EDITOR_CAMERAS.front],
 			['top', EDITOR_CAMERAS.top],
 			['free', EDITOR_CAMERAS.free],
 		] as const;
@@ -131,6 +132,8 @@ describe('connectViewState', () => {
 		}
 
 		expect(toggleIdForPreset('side')).toBe('right');
+		expect(toggleIdForPreset('front')).toBe('front');
+		expect(presetForToggle('front')).toBe('front');
 		expect(toggleIdForPreset('isometric')).toBe('iso-right-top');
 		expect(presetForToggle('right')).toBe('side');
 		expect(presetForToggle('iso-right-top')).toBe('isometric');

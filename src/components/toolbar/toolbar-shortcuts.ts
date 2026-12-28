@@ -27,7 +27,12 @@
  */
 
 import type { LevelElementMode } from '@zylem/bridge';
-import { harnessModeState, toggleLevelEditor } from '../../dev/harness-modes';
+import {
+	harnessModeState,
+	modeForLayer,
+	modeUnavailableReason,
+	toggleLevelEditor,
+} from '../../dev/harness-modes';
 import { isEditableTarget } from '../history/history-shortcuts';
 import { isLevelEditorActive, levelState, turnLevelDrawShape } from '../level/level-state';
 import { canSave, requestSave, saveState } from '../save/save-state';
@@ -36,6 +41,7 @@ import {
 	armBrushShape,
 	armClipTool,
 	armSpawnTool,
+	armTilemapTool,
 	duplicateSelection,
 	openAddPalette,
 	selectElementMode,
@@ -208,6 +214,23 @@ export function withShortcut(label: string, id: ToolbarShortcutId): string {
  */
 export function runToolbarAction(action: ToolbarAction): boolean {
 	if (isLevelShortcut(action) && !isLevelEditorActive()) return false;
+	const mode =
+		harnessModeState.id ??
+		(levelState.active
+			? modeForLayer(levelState.activeLayer, levelState.document)
+			: 'entity-editor');
+	if (modeUnavailableReason(mode, levelState.document)) return false;
+	if (
+		isLevelShortcut(action) &&
+		mode !== 'world-mesh' &&
+		!(mode === 'level-2d' && action === 'duplicate')
+	)
+		return false;
+	if (
+		mode === 'hud-view' &&
+		(action === 'delete' || action === 'translate' || action === 'rotate' || action === 'scale')
+	)
+		return false;
 	switch (action) {
 		case 'debug':
 			toggleDebug();
@@ -224,19 +247,24 @@ export function runToolbarAction(action: ToolbarAction): boolean {
 		case 'scale':
 			return selectTransformTool(action);
 		case 'add':
-			if (levelState.active && levelState.activeLayer === 'solid') {
-				armBrushShape(levelState.drawShape.shape);
+			if (mode === 'level-2d') {
+				armTilemapTool('collision-box');
 				return true;
 			}
-			if (levelState.active && levelState.activeLayer === 'entity') {
+			if (
+				mode === 'tile-editor' ||
+				(mode === 'world-mesh' && levelState.activeLayer === 'entity')
+			) {
 				armSpawnTool();
 				return true;
 			}
-			if (harnessModeState.id === 'hud-view' || harnessModeState.id === 'game-preview')
-				return false;
-			return armAddTool();
+			if (mode === 'world-mesh') {
+				armBrushShape(levelState.drawShape.shape);
+				return true;
+			}
+			return (mode === 'entity-editor' || mode === 'material-decorator') && armAddTool();
 		case 'addPalette':
-			return openAddPalette();
+			return (mode === 'entity-editor' || mode === 'material-decorator') && openAddPalette();
 		case 'snap':
 			toggleSnap();
 			return true;

@@ -1,15 +1,8 @@
-/**
- * Modes for the dev harness and the creator toolbox.
- *
- * The common toolbar, the harness gear, and Creator's mode tiles pick one.
- * Applying it chooses the tools in the options dock and whether the editor
- * keeps the keyboard. The first mode sets the debug flag and applies its
- * camera preference. Level builders keep the view already in use. Tools
- * that do not exist yet are slots: they render with a label and do nothing.
- */
+/** Shared mode profiles for the editor, its development harness, and Creator. */
 
 import type { LevelDocument, LevelLayerId } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
+import { subscribeKey } from 'valtio/vanilla/utils';
 import { sendDebugEnabled, sendTool } from '../bridge/commands';
 import { mirrorProxy } from '../components/common/proxy-mirror';
 import { setDebugStore } from '../components/editor-store';
@@ -34,21 +27,33 @@ import { resetLevelTools, selectTool } from '../components/toolbar/toolbar-actio
 import { setViewPreset, type ViewPreset, viewState } from '../components/toolbar/view-state';
 
 export const AUTHORING_MODES = [
-	'stage-editor',
-	'level-builder-mesh',
-	'level-builder-navigation',
-	'level-builder-decoration',
-	'hud-view',
 	'entity-editor',
+	'hud-view',
+	'level-2d',
+	'tile-editor',
+	'world-mesh',
+	'material-decorator',
 ] as const;
 export type AuthoringModeId = (typeof AUTHORING_MODES)[number];
 export type HarnessModeId = 'game-preview' | AuthoringModeId;
 
-export const LEVEL_MODE_BY_LAYER = {
-	solid: 'level-builder-mesh',
-	entity: 'level-builder-navigation',
-	doodad: 'level-builder-decoration',
-} as const satisfies Record<LevelLayerId, AuthoringModeId>;
+export function modeGroup(id: HarnessModeId): '2D' | '3D' | null {
+	if (id === 'level-2d' || id === 'tile-editor') return '2D';
+	if (id === 'world-mesh' || id === 'material-decorator') return '3D';
+	return null;
+}
+
+export function modeUnavailableReason(id: HarnessModeId, document: LevelDocument): string | null {
+	const group = modeGroup(id);
+	if (group === '2D' && !isTilemapLevel(document)) return 'Requires a tilemap level';
+	if (group === '3D' && isTilemapLevel(document)) return 'Requires a 3D level';
+	return null;
+}
+
+export function modeForLayer(layer: LevelLayerId, document: LevelDocument): AuthoringModeId {
+	if (isTilemapLevel(document)) return layer === 'solid' ? 'level-2d' : 'tile-editor';
+	return layer === 'doodad' ? 'material-decorator' : 'world-mesh';
+}
 
 export const COMMON_ACTIONS = [
 	'save',
@@ -61,22 +66,28 @@ export const COMMON_ACTIONS = [
 ] as const;
 export type HarnessMainAction = (typeof COMMON_ACTIONS)[number];
 
-/**
- * Mode tools named apart from the shared context actions. The toolbar wires
- * up the ones that exist; the rest are labeled and do not change the scene.
- */
-export type HarnessSlotId =
-	| 'navmesh'
-	| 'decal'
-	| 'uv-brush'
-	| 'splat'
-	| 'directional-vector'
-	| 'obstacle-brush'
-	| 'place-hud'
-	| 'bind-variable'
-	| 'geometry'
-	| 'collision';
+export function modeDividerBefore(action: HarnessMainAction | 'game-preview') {
+	return action === 'level-2d' || action === 'world-mesh' ? modeGroup(action) : null;
+}
 
+/** Planned actions are visible in the dock with no command or shortcut. */
+export const HARNESS_SLOT_LABELS = {
+	decal: 'Environment decal',
+	splat: 'Splat',
+	'material-editor': 'Advanced material editor',
+	'place-hud': 'Place HUD',
+	'bind-variable': 'Bind variable',
+	geometry: 'Geometry',
+	collision: 'Collision',
+	'parallax-x': 'Horizontal parallax',
+	'parallax-y': 'Vertical parallax',
+	'navigation-2d': '2D navigation authoring',
+	'place-camera': 'Place camera',
+	'stamp-maker': 'Stamp Maker',
+	'place-actor': 'Place catalog actor',
+};
+
+export type HarnessSlotId = keyof typeof HARNESS_SLOT_LABELS;
 export type HarnessContextAction = SharedOption | ModeTool | HarnessSlotId;
 
 export interface HarnessModeProfile {
@@ -112,8 +123,8 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		context: optionsToolbarActions(['play']),
 	},
 	{
-		id: 'stage-editor',
-		label: 'Stage Editor',
+		id: 'entity-editor',
+		label: 'Entity Inspector',
 		camera: 'game',
 		cameraLayer: false,
 		debug: true,
@@ -121,9 +132,47 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		captureKeys: true,
 		layer: null,
 		main: COMMON_ACTIONS,
-		context: optionsToolbarActions(['add-object', 'delete', 'play']),
+		context: optionsToolbarActions(['add-object', 'delete', 'play', 'geometry', 'collision']),
 	},
-	levelBuilderMode('level-builder-mesh', 'Level Mesh', 'solid', [
+	{
+		id: 'hud-view',
+		label: 'HUD',
+		camera: 'game',
+		cameraLayer: false,
+		debug: false,
+		level: false,
+		captureKeys: false,
+		layer: null,
+		main: COMMON_ACTIONS,
+		context: optionsToolbarActions(['place-hud', 'delete', 'bind-variable']),
+	},
+	levelBuilderMode('level-2d', '2D Level Editor', 'solid', [
+		'draw-collision-box',
+		'draw-collision-polygon',
+		'collision-vertex',
+		'duplicate-selection',
+		'delete',
+		'toggle-collision-overlay',
+		'parallax-x',
+		'parallax-y',
+		'navigation-2d',
+		'place-camera',
+	]),
+	levelBuilderMode('tile-editor', '2D Tile Editor', 'entity', [
+		'tile-paint',
+		'tile-erase',
+		'tile-eyedropper',
+		'tile-fill',
+		'tile-flip-h',
+		'tile-flip-v',
+		'tile-rotate',
+		'stamp-maker',
+		'add-spawn',
+		'add-trigger',
+		'place-actor',
+		'delete',
+	]),
+	levelBuilderMode('world-mesh', 'World Mesh Editor', 'solid', [
 		'draw-brush',
 		'terrain-plane',
 		'delete',
@@ -134,50 +183,24 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		'shear-brush',
 		'subdivide-brush',
 		'duplicate-selection',
-	]),
-	levelBuilderMode('level-builder-navigation', 'Map Navigation', 'entity', [
 		'add-spawn',
 		'add-trigger',
-		'delete',
 		'navmesh',
+		'test-path',
 		'terrain-tag',
 		'directional-vector',
 		'obstacle-brush',
 	]),
-	levelBuilderMode('level-builder-decoration', 'Decoration', 'doodad', [
+	levelBuilderMode('material-decorator', 'Material Decorator', 'doodad', [
 		'add-doodad',
 		'delete',
 		'uv-brush',
+		'material-editor',
 		'decal',
 		'splat',
 	]),
-	{
-		id: 'hud-view',
-		label: 'HUD Creator',
-		camera: 'game',
-		cameraLayer: false,
-		debug: false,
-		level: false,
-		captureKeys: false,
-		layer: null,
-		main: COMMON_ACTIONS,
-		context: optionsToolbarActions(['place-hud', 'delete', 'bind-variable']),
-	},
-	{
-		id: 'entity-editor',
-		label: 'Entity Inspector',
-		camera: 'free',
-		cameraLayer: false,
-		debug: true,
-		level: false,
-		captureKeys: true,
-		layer: null,
-		main: COMMON_ACTIONS,
-		context: optionsToolbarActions(['add-object', 'delete', 'geometry', 'collision']),
-	},
 ];
 
-/** The three level modes edit different layers of the same document. */
 function levelBuilderMode(
 	id: HarnessModeId,
 	label: string,
@@ -198,19 +221,6 @@ function levelBuilderMode(
 	};
 }
 
-export const HARNESS_SLOT_LABELS: Record<HarnessSlotId, string> = {
-	navmesh: 'Bake navmesh',
-	decal: 'Environment decal',
-	'uv-brush': 'UV brush',
-	splat: 'Splat',
-	'directional-vector': 'Traversal link',
-	'obstacle-brush': 'Obstacle volume',
-	'place-hud': 'Place HUD',
-	'bind-variable': 'Bind variable',
-	geometry: 'Geometry',
-	collision: 'Collision',
-};
-
 export function isHarnessSlot(action: string): action is HarnessSlotId {
 	return Object.hasOwn(HARNESS_SLOT_LABELS, action);
 }
@@ -221,45 +231,6 @@ export function harnessModeProfile(id: HarnessModeId): HarnessModeProfile {
 		throw new Error(`Unknown harness mode "${id}"`);
 	}
 	return profile;
-}
-
-const TILEMAP_MODE_CONTEXTS: Partial<Record<HarnessModeId, HarnessContextAction[]>> = {
-	'level-builder-mesh': optionsToolbarActions([
-		'draw-collision-box',
-		'draw-collision-polygon',
-		'collision-vertex',
-		'duplicate-selection',
-		'delete',
-	]),
-	'level-builder-navigation': optionsToolbarActions([
-		'add-spawn',
-		'add-trigger',
-		'toggle-collision-overlay',
-		'delete',
-	]),
-	'level-builder-decoration': optionsToolbarActions([
-		'tile-paint',
-		'tile-erase',
-		'tile-eyedropper',
-		'tile-fill',
-		'tile-flip-h',
-		'tile-flip-v',
-		'tile-rotate',
-		'add-doodad',
-		'delete',
-	]),
-};
-
-/** Context toolbar actions for `id`, adapted for 2D tilemap documents when present. */
-export function resolvedModeContext(
-	id: HarnessModeId,
-	document: LevelDocument
-): HarnessContextAction[] {
-	if (isTilemapLevel(document)) {
-		const adapted = TILEMAP_MODE_CONTEXTS[id];
-		if (adapted) return adapted;
-	}
-	return harnessModeProfile(id).context;
 }
 
 export const harnessModeState = proxy<{
@@ -273,11 +244,23 @@ export const harnessModeState = proxy<{
 /** Solid-reactive view of {@link harnessModeState}. */
 export const harnessModeStore = mirrorProxy(harnessModeState);
 
+/** A host can switch documents without remounting the editor. */
+export function installModeGuard(): () => void {
+	return subscribeKey(levelState, 'document', (document) => {
+		const id = harnessModeState.id;
+		if (id && modeUnavailableReason(id, document)) {
+			applyHarnessMode('entity-editor', { resetView: true });
+		}
+	});
+}
+
 /** Embeds can enter level editing before a host has chosen a mode. */
 export function currentToolbarMode(): HarnessModeId {
 	return (
 		harnessModeStore.id ??
-		(levelStore.active ? LEVEL_MODE_BY_LAYER[levelStore.activeLayer] : 'stage-editor')
+		(levelStore.active
+			? modeForLayer(levelStore.activeLayer, levelStore.document)
+			: 'entity-editor')
 	);
 }
 
@@ -286,11 +269,18 @@ export function selectAuthoringMode(id: AuthoringModeId): void {
 	if (harnessModeState.id !== id) applyHarnessMode(id);
 }
 
-/** The Build shortcut enters the last level layer or returns to Stage Editor. */
+/** World Mesh shares one mode across the solid and entity layers. */
+export function selectLevelLayer(layer: LevelLayerId): void {
+	const id = modeForLayer(layer, levelState.document);
+	if (harnessModeState.id === id && levelState.activeLayer === layer && levelState.active) return;
+	activateMode(id, undefined, layer);
+}
+
+/** The Build shortcut enters the last level layer or returns to Entity Inspector. */
 export function toggleLevelEditor(): void {
 	if (levelState.active) {
 		const tool = debugState.tool;
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		if (
 			tool === 'add' ||
 			tool === 'brush' ||
@@ -304,7 +294,7 @@ export function toggleLevelEditor(): void {
 			selectTool('select');
 		}
 	} else {
-		applyHarnessMode(LEVEL_MODE_BY_LAYER[levelState.activeLayer]);
+		selectLevelLayer(levelState.activeLayer);
 	}
 }
 
@@ -345,18 +335,34 @@ export function onHarnessModeChange(listener: HarnessModeListener): () => void {
 	};
 }
 
-/**
- * Apply a harness mode to the level editor and the toolbar.
- *
- * The first mode applies its camera preference and the debug flag. Changing mode
- * leaves both where they are, so a view and a debug choice survive the
- * switch, unless `resetView` is set. A level-builder mode opens with nothing
- * armed. Any other mode releases the armed tool when it has no button for it.
- *
- * The level document is in the game in every mode. The level-builder modes
- * edit it, Game Preview plays it, and the rest show it for Select to pick.
- */
-export function applyHarnessMode(id: HarnessModeId, options?: HarnessModeApplyOptions): void {
+export type LegacyModeId =
+	| 'stage-editor'
+	| 'level-builder-mesh'
+	| 'level-builder-navigation'
+	| 'level-builder-decoration';
+
+/** Accept commands from older hosts. Mode events always use current IDs. */
+export function applyHarnessMode(
+	id: HarnessModeId | LegacyModeId,
+	options?: HarnessModeApplyOptions
+): void {
+	if (id === 'stage-editor') id = 'entity-editor';
+	if (id === 'level-builder-mesh') id = modeForLayer('solid', levelState.document);
+	if (id === 'level-builder-navigation') {
+		activateMode(modeForLayer('entity', levelState.document), options, 'entity');
+	} else if (id === 'level-builder-decoration') {
+		activateMode(modeForLayer('doodad', levelState.document), options, 'doodad');
+	} else {
+		activateMode(id, options);
+	}
+}
+
+function activateMode(
+	id: HarnessModeId,
+	options?: HarnessModeApplyOptions,
+	layer?: LevelLayerId
+): void {
+	if (modeUnavailableReason(id, levelState.document)) return;
 	resetNavigationTool();
 	const profile = harnessModeProfile(id);
 	const previous = harnessModeState.id;
@@ -373,27 +379,22 @@ export function applyHarnessMode(id: HarnessModeId, options?: HarnessModeApplyOp
 		}
 	}
 
-	// Entering a 2D tilemap level-builder mode from the gameplay camera opens
-	// the orthographic XY pan/zoom view; returning to Game Preview restores the
-	// gameplay follow camera.
-	if (isTilemapLevel(levelState.document)) {
-		if (profile.level && viewState.preset === 'game') {
-			setViewPreset('front');
-		} else if (id === 'game-preview' && viewState.preset === 'front') {
-			setViewPreset('game');
-		}
+	// The two tilemap modes share one orthographic view, including its pan and zoom.
+	if (modeGroup(id) === '2D') {
+		if (viewState.preset !== 'front') setViewPreset('front');
+	} else if (
+		id === 'hud-view' ||
+		(id === 'game-preview' && viewState.preset === 'front' && isTilemapLevel(levelState.document))
+	) {
+		setViewPreset('game');
 	}
 
-	if (!options?.keepTool) {
-		if (profile.level) resetLevelTools();
-		else
-			releaseArmedToolOutside(
-				id === 'game-preview' ? [] : resolvedModeContext(id, levelState.document)
-			);
-	}
+	if (profile.level && !options?.keepTool) resetLevelTools();
+	else releaseArmedToolOutside(id === 'game-preview' || id === 'hud-view' ? [] : profile.context);
 	if (profile.level && profile.layer) {
-		if (levelState.active) setActiveLayer(profile.layer);
-		else levelState.activeLayer = profile.layer;
+		const target = layer ?? (options?.keepTool ? levelState.activeLayer : profile.layer);
+		if (levelState.active) setActiveLayer(target);
+		else levelState.activeLayer = target;
 	}
 	// Level mode first when entering it, last when leaving, so the game is
 	// sent the document once, in the state the mode ends on.

@@ -29,10 +29,15 @@ import {
 	resetNavigationState,
 	setNavigationSetting,
 } from '../../src/components/navigation/navigation-state';
-import { stageState } from '../../src/components/stages/stage-state';
 import { buildStageExport } from '../../src/components/stages/stage-export';
+import { stageState } from '../../src/components/stages/stage-state';
 import { disarmTools } from '../../src/components/toolbar/tool-shortcuts';
-import { selectTool } from '../../src/components/toolbar/toolbar-actions';
+import {
+	armSpawnTool,
+	selectElementMode,
+	selectTool,
+} from '../../src/components/toolbar/toolbar-actions';
+import { applyHarnessMode, harnessModeState } from '../../src/dev/harness-modes';
 
 const { channel } = getZylemBridge();
 function stage(id: string) {
@@ -162,6 +167,28 @@ describe('navigation authoring', () => {
 		applyNavigationBake({ stageId: 'old', requestId: navigationState.requestId, asset: asset() });
 		applyNavigationStatus({ stageId: 'old', state: 'ready', sourceHash: 'old' });
 		expect(navigationState.state).toBe('empty');
+	});
+	it('switches between mesh, marker and navigation tools in World Mesh without leaving a tool armed', () => {
+		applyHarnessMode('world-mesh');
+		selectElementMode('face');
+		armSpawnTool();
+		expect(levelState.elementMode).toBe('object');
+		expect(levelState.placement?.kind).toBe('spawn');
+		armNavigationTool('link');
+		expect(levelState.placement).toBeNull();
+		expect(levelState.activeLayer).toBe('entity');
+		selectElementMode('edge');
+		expect(navigationState.tool).toBe('none');
+		expect(levelState.activeLayer).toBe('solid');
+		expect(harnessModeState.id).toBe('world-mesh');
+	});
+	it('leaves navigation when returning to whole-object selection in World Mesh', () => {
+		applyHarnessMode('world-mesh');
+		armNavigationTool('obstacle');
+		selectElementMode('object');
+		expect(levelState.activeLayer).toBe('solid');
+		expect(navigationState.tool).toBe('none');
+		expect(channel.getState('navigation:tool')?.tool).toBe('none');
 	});
 	it('disarms navigation on Escape and ordinary tool selection', () => {
 		armNavigationTool('obstacle');

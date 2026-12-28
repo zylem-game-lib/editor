@@ -57,7 +57,7 @@ const buildTitle = Object.entries(ZYLEM_PACKAGE_VERSIONS)
 	.join('\n');
 
 const gear = mountHarnessGear(root, {
-	initial: 'stage-editor',
+	initial: 'entity-editor',
 	apply: (mode) => editor.setMode(mode),
 	build: buildLabel ? { label: buildLabel, title: buildTitle || undefined } : undefined,
 });
@@ -67,7 +67,7 @@ editor.addEventListener(EDITOR_MODE_EVENT, (event) => {
 });
 
 // Started after both elements are mounted: the game element sizes the renderer
-// from its own bounds when `game` is assigned. Stage Editor then turns debug
+// from its own bounds when `game` is assigned. Entity Inspector then turns debug
 // on and leaves the game camera in place.
 bootstrapHarnessGame(game);
-editor.setMode('stage-editor');
+editor.setMode('entity-editor', { resetView: true });

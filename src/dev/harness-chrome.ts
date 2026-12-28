@@ -4,7 +4,13 @@
  * It sits outside `<zylem-editor>` and tells that element which mode to apply.
  */
 
-import { HARNESS_MODES, type HarnessModeId } from './harness-modes';
+import { levelState } from '../components/level/level-state';
+import {
+	HARNESS_MODES,
+	type HarnessModeId,
+	modeDividerBefore,
+	modeUnavailableReason,
+} from './harness-modes';
 
 export interface HarnessGear {
 	/** Mark a mode selected. Does not apply it. */
@@ -75,6 +81,17 @@ const GEAR_STYLE = `
 .harness-mode__item:hover {
 	background: rgba(255, 255, 255, 0.08);
 }
+.harness-mode__item:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+.harness-mode__group {
+	border-top: 1px solid rgba(255, 255, 255, 0.16);
+	margin: 4px 6px 0;
+	padding: 4px;
+	font-size: 11px;
+	font-weight: 600;
+}
 .harness-mode__item[aria-checked='true'] {
 	background: rgba(61, 214, 140, 0.16);
 }
@@ -128,6 +145,15 @@ export function mountHarnessGear(
 
 	const items = new Map<HarnessModeId, HTMLButtonElement>();
 	for (const mode of HARNESS_MODES) {
+		const group = modeDividerBefore(mode.id);
+		if (group) {
+			const divider = document.createElement('div');
+			divider.className = 'harness-mode__group';
+			divider.setAttribute('role', 'separator');
+			divider.setAttribute('aria-label', group);
+			divider.textContent = group;
+			menu.appendChild(divider);
+		}
 		const item = document.createElement('button');
 		item.type = 'button';
 		item.className = 'harness-mode__item';
@@ -135,7 +161,6 @@ export function mountHarnessGear(
 		item.textContent = mode.label;
 		item.addEventListener('click', () => {
 			options.apply(mode.id);
-			setMode(mode.id);
 			closeMenu();
 		});
 		items.set(mode.id, item);
@@ -168,6 +193,13 @@ export function mountHarnessGear(
 
 	gear.addEventListener('click', () => {
 		const open = menu.hidden;
+		if (open) {
+			for (const [id, item] of items) {
+				const reason = modeUnavailableReason(id, levelState.document);
+				item.disabled = !!reason;
+				item.title = reason ?? '';
+			}
+		}
 		menu.hidden = !open;
 		gear.setAttribute('aria-expanded', open ? 'true' : 'false');
 	});

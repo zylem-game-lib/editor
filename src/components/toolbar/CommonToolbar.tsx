@@ -1,7 +1,7 @@
 import { Separator, Toolbar, ToolbarButton } from '@zylem/ui/components';
 import Box from 'lucide-solid/icons/box';
 import FolderOpen from 'lucide-solid/icons/folder-open';
-import Layers from 'lucide-solid/icons/layers';
+import Grid2x2 from 'lucide-solid/icons/grid-2x2';
 import MapIcon from 'lucide-solid/icons/map';
 import Paintbrush from 'lucide-solid/icons/paintbrush';
 import PanelsTopLeft from 'lucide-solid/icons/panels-top-left';
@@ -14,8 +14,11 @@ import {
 	currentToolbarMode,
 	type HarnessMainAction,
 	harnessModeProfile,
+	modeDividerBefore,
+	modeUnavailableReason,
 	selectAuthoringMode,
 } from '../../dev/harness-modes';
+import { levelStore } from '../level/level-state';
 import { CameraMenu } from './CameraMenu';
 import { DebugButton } from './DebugButton';
 import { PanelsButton } from './PanelsButton';
@@ -24,10 +27,10 @@ import { SelectButton } from './SelectButton';
 import { toolbarModeFor } from './toolbar-mode';
 
 const MODE_ICONS = {
-	'stage-editor': Layers,
-	'level-builder-mesh': Box,
-	'level-builder-navigation': MapIcon,
-	'level-builder-decoration': Paintbrush,
+	'level-2d': MapIcon,
+	'tile-editor': Grid2x2,
+	'world-mesh': Box,
+	'material-decorator': Paintbrush,
 	'hud-view': PanelsTopLeft,
 	'entity-editor': ScanSearch,
 } satisfies Record<AuthoringModeId, Component<{ class?: string }>>;
@@ -44,7 +47,7 @@ const CommonButton: Component<CommonToolbarProps & { action: HarnessMainAction }
 			return <SaveButton />;
 		case 'load':
 			return (
-				<ToolbarButton label="Load" disabled>
+				<ToolbarButton label="Load (not yet available)" disabled>
 					<FolderOpen class="zylem-icon" />
 				</ToolbarButton>
 			);
@@ -58,10 +61,13 @@ const CommonButton: Component<CommonToolbarProps & { action: HarnessMainAction }
 			return <PanelsButton open={props.panelsOpen} onToggle={props.onTogglePanels} />;
 		default: {
 			const Icon = MODE_ICONS[action];
+			const name = harnessModeProfile(action).label;
+			const reason = () => modeUnavailableReason(action, levelStore.document);
 			return (
 				<ToolbarButton
 					class={`zylem-mode-button zylem-mode-${toolbarModeFor(action)}`}
-					label={harnessModeProfile(action).label}
+					label={reason() ? `${name} (${reason()})` : name}
+					disabled={!!reason()}
 					on={currentToolbarMode() === action}
 					onClick={() => selectAuthoringMode(action)}
 				>
@@ -79,6 +85,14 @@ export const CommonToolbar: Component<CommonToolbarProps> = (props) => (
 				<>
 					<Show when={action === 'debug' || action === AUTHORING_MODES[0]}>
 						<Separator orientation="horizontal" />
+					</Show>
+					<Show when={modeDividerBefore(action)}>
+						{(label) => (
+							<div class="zylem-mode-divider">
+								<hr aria-label={label()} />
+								<span aria-hidden="true">{label()}</span>
+							</div>
+						)}
 					</Show>
 					<CommonButton {...props} action={action} />
 				</>

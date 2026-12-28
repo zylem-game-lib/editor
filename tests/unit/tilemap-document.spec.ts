@@ -1,5 +1,6 @@
 import { encodeTileCell, type LevelDocument, type LevelTilemap } from '@zylem/bridge';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { applyLevelSelect } from '../../src/bridge/sync-editing';
 import {
 	applyLevelGesture,
 	deleteObjects,
@@ -40,7 +41,9 @@ import {
 import {
 	applyHarnessMode,
 	harnessModeState,
-	resolvedModeContext,
+	installModeGuard,
+	onHarnessModeChange,
+	selectAuthoringMode,
 } from '../../src/dev/harness-modes';
 
 function makeTilemap(): LevelTilemap {
@@ -249,28 +252,52 @@ describe('level-state tilemap integration', () => {
 		expect(levelState.document.tilemap?.collision[0]?.oneWay).toBe(true);
 	});
 
-	it('adapts Level Builder toolbar actions and switches to editor:front for tilemap documents', () => {
-		const tileDoc = makeDoc();
-		const plainDoc: LevelDocument = { version: 2, solids: [], doodads: [], entities: [] };
+	it('routes scene picks between tilemap collision and editable spawn and trigger markers', () => {
+		applyHarnessMode('entity-editor');
+		const doc = makeDoc();
+		doc.entities = ['spawn', 'zone'].map((typeId) => ({
+			id: typeId,
+			name: typeId,
+			typeId,
+			pose: { position: { x: 5, y: -1, z: 0 } },
+			props: {},
+		}));
+		loadLevelDocument(doc);
+		for (const id of ['spawn', 'zone']) {
+			applyLevelSelect({ id: 'bound-1' });
+			expect(harnessModeState.id).toBe('level-2d');
+			applyLevelSelect({ id });
+			expect(harnessModeState.id).toBe('tile-editor');
+			expect(levelState.activeLayer).toBe('entity');
+			expect(levelState.selectedIds).toEqual([id]);
+		}
+	});
 
-		expect(resolvedModeContext('level-builder-mesh', tileDoc)).toContain('draw-collision-box');
-		expect(resolvedModeContext('level-builder-mesh', tileDoc)).not.toContain('draw-brush');
-		expect(resolvedModeContext('level-builder-mesh', plainDoc)).toContain('draw-brush');
-
-		expect(resolvedModeContext('level-builder-decoration', tileDoc)).toContain('tile-paint');
-		expect(resolvedModeContext('level-builder-decoration', tileDoc)).toContain('tile-fill');
-		expect(resolvedModeContext('level-builder-navigation', tileDoc)).toContain(
-			'toggle-collision-overlay'
-		);
-
-		expect(cameraIdForPreset('front')).toBe('editor:front');
-
+	it('opens both tilemap modes in front view, rejects 3D tools and falls back on stage change', async ({
+		onTestFinished,
+	}) => {
+		onTestFinished(installModeGuard());
 		harnessModeState.id = null;
-		setViewPreset('game');
-		applyHarnessMode('level-builder-decoration');
+		applyHarnessMode('entity-editor');
+		setViewPreset('free');
+		selectAuthoringMode('level-2d');
 		expect(viewState.preset).toBe('front');
-
-		applyHarnessMode('game-preview');
+		expect(cameraIdForPreset(viewState.preset)).toBe('editor:front');
+		applyHarnessMode('tile-editor');
+		expect(viewState.preset).toBe('front');
+		expect(levelState.activeLayer).toBe('entity');
+		const seen: string[] = [];
+		const stop = onHarnessModeChange((id) => seen.push(id));
+		selectAuthoringMode('world-mesh');
+		applyHarnessMode('material-decorator');
+		expect(harnessModeState.id).toBe('tile-editor');
+		loadLevelDocument({ version: 2, solids: [], doodads: [], entities: [] });
+		await Promise.resolve();
+		expect(harnessModeState.id).toBe('entity-editor');
+		expect(levelState.active).toBe(false);
 		expect(viewState.preset).toBe('game');
+		applyHarnessMode('tile-editor');
+		expect(seen).toEqual(['entity-editor']);
+		stop();
 	});
 });

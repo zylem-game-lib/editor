@@ -21,7 +21,7 @@ import {
 	applyHarnessMode,
 	type HarnessModeId,
 	harnessModeState,
-	LEVEL_MODE_BY_LAYER,
+	modeForLayer,
 } from '../../dev/harness-modes';
 import { debugState, setSelectedEntityId } from '../entities/entities-state';
 import { clearLevelSelection, layerOf, levelState } from '../level/level-state';
@@ -60,11 +60,11 @@ export function modeForEntitySelection(): HarnessModeId | null {
  * `pickedId` decides when the selection spans layers.
  */
 export function modeForLevelSelection(pickedId?: string | null): HarnessModeId | null {
-	if (levelState.selectedElements.length > 0) return LEVEL_MODE_BY_LAYER.solid;
+	if (levelState.selectedElements.length > 0) return modeForLayer('solid', levelState.document);
 	const ids = levelState.selectedIds;
 	const id = pickedId && ids.includes(pickedId) ? pickedId : ids[ids.length - 1];
 	const layer = id ? layerOf(levelState.document, id) : null;
-	return layer ? LEVEL_MODE_BY_LAYER[layer] : null;
+	return layer ? modeForLayer(layer, levelState.document) : null;
 }
 
 function showMode(mode: HarnessModeId): void {

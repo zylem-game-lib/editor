@@ -5,6 +5,7 @@ import {
 	type SceneOperationPayload,
 } from '@zylem/bridge';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { connectEditorBridge } from '../../src/bridge/connect';
 import {
 	canUndo,
 	clearHistory,
@@ -15,6 +16,10 @@ import {
 } from '../../src/components/history/history-store';
 import {
 	applyIncomingGesture,
+	deleteLevelSelection,
+	levelState,
+	loadLevelDocument,
+	patchLevelEntity,
 	resetLevelEditor,
 	setLevelEditorActive,
 	undoLevel,
@@ -28,6 +33,7 @@ import {
 	saveState,
 	setSaveEnabled,
 } from '../../src/components/save/save-state';
+import { applyHarnessMode } from '../../src/dev/harness-modes';
 
 function operation(opId: string): SceneOperationPayload {
 	return {
@@ -169,6 +175,78 @@ describe('unsaved changes', () => {
 });
 
 describe('requestSave', () => {
+	it('saves the current stage bounds without changing undo history or taking updates from an old load', async () => {
+		const release = connectEditorBridge();
+		try {
+			const { channel } = getZylemBridge();
+			channel.send('stage:snapshot', {
+				stage: {
+					id: 'second',
+					uuid: 'pier',
+					backgroundColor: '#000000',
+					backgroundImage: null,
+					gravity: { x: 0, y: -10, z: 0 },
+					inputs: {},
+					variables: {},
+				},
+				entities: [],
+			});
+			const metadata = {
+				entityBounds: { min: { x: -2, y: 0, z: 5 }, max: { x: 92, y: 7, z: 5 } },
+				entityCount: 2,
+			};
+			channel.send('scene:operation', operation('move'));
+			channel.send('stage:metadata', { stageId: 'second', metadata });
+			channel.send('stage:metadata', { stageId: 'first', metadata: { entityBounds: null } });
+			expect(canUndo()).toBe(true);
+			expect(await requestSave()).toBe(true);
+			expect(structuredClone(saves[0]?.stage.stage)?.metadata).toEqual(metadata);
+		} finally {
+			release();
+		}
+	});
+
+	it('restores edited XY spawns and trigger zones after deletion, undo, save and reload', async () => {
+		loadLevelDocument({
+			version: 2,
+			solids: [],
+			entities: [],
+			doodads: [],
+			tilemap: {
+				source: 'coast',
+				pixelsPerUnit: 16,
+				tileWidth: 16,
+				tileHeight: 16,
+				renderOrder: 'right-down',
+				layers: [],
+				atlases: [],
+				collision: [],
+			},
+		});
+		applyHarnessMode('tile-editor');
+		const spawn = { position: { x: -3.25, y: 1, z: 0 } };
+		const zone = { position: { x: 8, y: -2, z: 0 } };
+		const size = { x: 3, y: 4, z: 2 };
+		applyIncomingGesture({ kind: 'spawn', pose: spawn });
+		applyIncomingGesture({ kind: 'trigger', pose: zone, size });
+		const zoneId = levelState.selectedIds[0];
+		if (!zoneId) throw new Error('Expected the new trigger to be selected');
+		patchLevelEntity(zoneId, { action: 'checkpoint' });
+		expect(deleteLevelSelection()).toBe(true);
+		expect(levelState.document.entities).toHaveLength(1);
+		expect(undoLevel()).toBe(true);
+		expect(await requestSave()).toBe(true);
+		const saved = saves[0];
+		if (!saved) throw new Error('Missing saved document');
+		loadLevelDocument(structuredClone(saved.level));
+		expect(levelState.document.entities).toMatchObject([
+			{ typeId: 'spawn', pose: spawn },
+			{ typeId: 'zone', pose: zone, props: { action: 'checkpoint', size } },
+		]);
+		expect(levelState.document.tilemap?.source).toBe('coast');
+		expect(hasUnsavedChanges()).toBe(false);
+	});
+
 	it('hands the host the stage and the level document', async () => {
 		setLevelEditorActive(true);
 		drawBrush();

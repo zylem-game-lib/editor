@@ -32,7 +32,7 @@ import {
 	rebuildEntityIndex,
 } from './sync-entities';
 import { applyGameConfig, applyGameNotice, applyGameStatus, applyGameVariable } from './sync-game';
-import { applyStageSnapshot } from './sync-stage';
+import { applyStageMetadata, applyStageSnapshot } from './sync-stage';
 
 let connected = false;
 let connectionCount = 0;
@@ -74,6 +74,7 @@ export function connectEditorBridge(): () => void {
 		channel.on('game:variable', applyGameVariable),
 		channel.on('game:status', applyGameStatus),
 		channel.on('stage:snapshot', applyStageSnapshot),
+		channel.on('stage:metadata', applyStageMetadata),
 		channel.on('level:source', receiveLevelSource),
 		channel.on('entity:upsert', applyEntityUpsert),
 		channel.on('entity:removed', ({ uuids }) => applyEntityRemoved(uuids)),
@@ -95,6 +96,8 @@ export function connectEditorBridge(): () => void {
 	if (config) applyGameConfig(config);
 	const snapshot = channel.getState('stage:snapshot');
 	if (snapshot) applyStageSnapshot(snapshot);
+	const metadata = channel.getState('stage:metadata');
+	if (metadata) applyStageMetadata(metadata);
 	const source = channel.getState('level:source');
 	if (source) receiveLevelSource(source);
 	const navigation = channel.getState('navigation:status');

@@ -19,7 +19,9 @@ import { setDebugTool } from '../entities/entities-state';
 import {
 	levelState,
 	setLevelEditorActive,
+	setLevelElementMode,
 	setLevelNavigation,
+	setLevelPlacement,
 	syncLevelDocument,
 } from '../level/level-state';
 import { stageState } from '../stages/stage-state';
@@ -80,6 +82,9 @@ export function setNavigationVisible(visible: boolean): void {
 export function armNavigationTool(tool: NavigationTool): void {
 	openNavigation();
 	const next = navigationState.tool === tool ? 'none' : tool;
+	levelState.activeLayer = 'entity';
+	setLevelElementMode('object');
+	setLevelPlacement(null);
 	setDebugTool('none');
 	sendTool('none');
 	navigationState.tool = next;

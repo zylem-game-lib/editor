@@ -9,7 +9,7 @@ import {
 	Show,
 } from 'solid-js';
 import { render } from 'solid-js/web';
-import { harnessModeStore } from '../dev/harness-modes';
+import { applyHarnessMode, harnessModeState, harnessModeStore } from '../dev/harness-modes';
 import {
 	applyDefaultDocks,
 	COMMON_TOOLBAR_ID,
@@ -71,6 +71,13 @@ export const Editor: Component<EditorProps> = (props) => {
 	const launcherMode = () => props.launcherMode ?? 'floating';
 	// Hosts with a hidden launcher open the editor explicitly.
 	const [editorOpen, setEditorOpen] = createSignal(launcherMode() !== 'hidden');
+
+	// A standalone editor has no host to choose the opening mode.
+	createEffect(() => {
+		if (editorOpen() && harnessModeState.id === null && !levelStore.active) {
+			applyHarnessMode('entity-editor');
+		}
+	});
 
 	// Reserve the top dock for the options toolbar.
 	applyDefaultDocks(props.defaultDocks);

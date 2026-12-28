@@ -40,7 +40,7 @@ import {
 } from '../../src/components/toolbar/toolbar-shortcuts';
 import { setSpaceHeld, viewState } from '../../src/components/toolbar/view-state';
 import { transformState } from '../../src/components/transform/transform-state';
-import { applyHarnessMode, harnessModeState } from '../../src/dev/harness-modes';
+import { applyHarnessMode, harnessModeState, selectLevelLayer } from '../../src/dev/harness-modes';
 
 function keydown(init: Partial<KeyboardEventInit> & { key: string }): KeyboardEvent {
 	return new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
@@ -280,20 +280,65 @@ describe('formatShortcut', () => {
 describe('installToolbarShortcuts', () => {
 	it('keeps the Add and Build keys in sync with the selected level mode', () => {
 		uninstall = installToolbarShortcuts();
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		press({ key: 'a' });
 		expect(getDebugTool()).toBe('brush');
 		expect(levelState.activeLayer).toBe('solid');
 
-		applyHarnessMode('level-builder-navigation');
+		selectLevelLayer('entity');
 		press({ key: 'a' });
 		expect(levelState.placement?.kind).toBe('spawn');
 		press({ key: 'b' });
-		expect(harnessModeState.id).toBe('stage-editor');
+		expect(harnessModeState.id).toBe('entity-editor');
 		expect(levelState.active).toBe(false);
 		press({ key: 'b' });
-		expect(harnessModeState.id).toBe('level-builder-navigation');
+		expect(harnessModeState.id).toBe('world-mesh');
 		expect(levelState.activeLayer).toBe('entity');
+	});
+
+	it('gives each tilemap mode its own Add shortcut and blocks 3D tools', () => {
+		loadLevelDocument({
+			version: 2,
+			entities: [],
+			solids: [],
+			doodads: [],
+			tilemap: {
+				source: 'map',
+				pixelsPerUnit: 16,
+				tileWidth: 16,
+				tileHeight: 16,
+				renderOrder: 'right-down',
+				atlases: [],
+				layers: [],
+				collision: [],
+			},
+		});
+		uninstall = installToolbarShortcuts();
+		applyHarnessMode('level-2d');
+		press({ key: 'a' });
+		expect(getDebugTool()).toBe('collision-box');
+		applyHarnessMode('tile-editor');
+		press({ key: '4' });
+		press({ key: 't' });
+		expect(levelState.elementMode).toBe('object');
+		expect(levelState.drawShape.turn).toBe(0);
+		press({ key: 'a' });
+		expect(levelState.placement?.kind).toBe('spawn');
+		press({ key: 'b' });
+		expect(harnessModeState.id).toBe('entity-editor');
+		press({ key: 'b' });
+		expect(harnessModeState.id).toBe('tile-editor');
+	});
+
+	it('releases world tools on entering HUD and will not arm them from a shortcut', () => {
+		uninstall = installToolbarShortcuts();
+		applyHarnessMode('entity-editor');
+		press({ key: 'x' });
+		expect(getDebugTool()).toBe('delete');
+		applyHarnessMode('hud-view');
+		expect(getDebugTool()).toBe('none');
+		press({ key: 'x' });
+		expect(getDebugTool()).toBe('none');
 	});
 
 	it('switches tools from the keyboard while the simulation runs', () => {

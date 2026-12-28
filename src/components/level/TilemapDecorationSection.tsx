@@ -1,31 +1,17 @@
 import { atlasForGid } from '@zylem/bridge';
-import {
-	Badge,
-	Button,
-	Checkbox,
-	PropertyList,
-	Select,
-	Separator,
-	ToolGroup,
-} from '@zylem/ui/components';
+import { Badge, Button, PropertyList, Select, ToolGroup } from '@zylem/ui/components';
 import RotateCw from 'lucide-solid/icons/rotate-cw';
 import FlipVertical2 from 'lucide-solid/icons/triangles-centerline-dashed-horizontal';
 import FlipHorizontal2 from 'lucide-solid/icons/triangles-centerline-dashed-vertical';
 import { type Component, createMemo, createSignal, Show } from 'solid-js';
 import { PropertyRow } from '../common/PropertyRow';
 import { armTilemapTool } from '../toolbar/toolbar-actions';
-import {
-	levelStore,
-	rotateTileBrushCW,
-	setTileBrush,
-	toggleTileBrushFlip,
-	updateTilemapLayer,
-} from './level-state';
+import { levelStore, rotateTileBrushCW, setTileBrush, toggleTileBrushFlip } from './level-state';
 import { TilemapAtlasGrid, tileFlipTransform } from './TilemapAtlasGrid';
 
 /**
- * 2D Decoration panel: active tile layer picker, armed tile brush preview &
- * orthogonal transforms, and interactive tileset atlas palette.
+ * Tile painting keeps the active layer picker beside the brush and atlas.
+ * Map Size & Layers manages layer visibility, opacity and ordering.
  */
 export const TilemapDecorationSection: Component = () => {
 	const tilemap = () => levelStore.document.tilemap;
@@ -68,17 +54,20 @@ export const TilemapDecorationSection: Component = () => {
 		armTilemapTool('tile-paint');
 	};
 
+	const canTransform = () => Boolean(activeLayer() && armedPreviewStyle());
+
 	return (
-		<div class="panel-content">
+		<div class="panel-content zylem-tilemap-panel">
 			<section class="zylem-level-layer">
 				<header class="zylem-level-layer__head">
-					<span class="zylem-level-layer__name">Active Tile Layer</span>
-					<Badge tone="neutral">{tilemap()?.layers.length ?? 0}</Badge>
+					<span class="zylem-level-layer__name">Tile Brush</span>
+					<Badge tone="info">GID {levelStore.tileBrush.gid}</Badge>
 				</header>
-				<PropertyList>
+				<PropertyList labelWidth="64px">
 					<PropertyRow label="Layer">
 						<Select
 							aria-label="Active tile layer"
+							disabled={!tilemap()?.layers.length}
 							value={String(levelStore.tileBrush.layerIndex)}
 							options={(tilemap()?.layers ?? []).map((layer, index) => ({
 								value: String(index),
@@ -89,76 +78,50 @@ export const TilemapDecorationSection: Component = () => {
 							}}
 						/>
 					</PropertyRow>
-					<Show when={activeLayer()}>
-						{(layer) => (
-							<PropertyRow label="Visibility">
-								<Checkbox
-									label={layer().visible ? 'Visible' : 'Hidden'}
-									checked={layer().visible}
-									onChange={(visible) =>
-										updateTilemapLayer(
-											levelStore.tileBrush.layerIndex,
-											{ visible },
-											'Toggle tile layer'
-										)
-									}
-								/>
-							</PropertyRow>
-						)}
-					</Show>
 				</PropertyList>
-			</section>
-
-			<Separator />
-
-			<section class="zylem-level-layer">
-				<header class="zylem-level-layer__head">
-					<span class="zylem-level-layer__name">Tile Brush</span>
-					<Badge tone="info">GID {levelStore.tileBrush.gid}</Badge>
-				</header>
-				<div class="zylem-tilemap-brush-bar">
+				<ToolGroup class="zylem-tilemap-brush-bar" label="Tile transform">
 					<div class="zylem-tilemap-brush-preview">
 						<Show when={armedPreviewStyle()}>
 							{(style) => <span class="zylem-tilemap-cell__sprite" style={style()} />}
 						</Show>
 					</div>
-					<ToolGroup label="Tile transform">
-						<Button
-							size="sm"
-							variant={levelStore.tileBrush.flipH ? 'active' : 'default'}
-							aria-label="Flip horizontally"
-							onClick={() => toggleTileBrushFlip('flipH')}
-						>
-							<FlipHorizontal2 size={14} aria-hidden="true" />
-						</Button>
-						<Button
-							size="sm"
-							variant={levelStore.tileBrush.flipV ? 'active' : 'default'}
-							aria-label="Flip vertically"
-							onClick={() => toggleTileBrushFlip('flipV')}
-						>
-							<FlipVertical2 size={14} aria-hidden="true" />
-						</Button>
-						<Button
-							size="sm"
-							variant={levelStore.tileBrush.flipD ? 'active' : 'default'}
-							aria-label="Rotate 90 degrees"
-							onClick={rotateTileBrushCW}
-						>
-							<RotateCw size={14} aria-hidden="true" />
-						</Button>
-						<Button
-							size="sm"
-							variant="ghost"
-							onClick={() => setTileBrush({ flipH: false, flipV: false, flipD: false })}
-						>
-							Reset
-						</Button>
-					</ToolGroup>
-				</div>
+					<Button
+						size="sm"
+						variant={levelStore.tileBrush.flipH ? 'active' : 'default'}
+						aria-label="Flip horizontally"
+						disabled={!canTransform()}
+						onClick={() => toggleTileBrushFlip('flipH')}
+					>
+						<FlipHorizontal2 size={14} aria-hidden="true" />
+					</Button>
+					<Button
+						size="sm"
+						variant={levelStore.tileBrush.flipV ? 'active' : 'default'}
+						aria-label="Flip vertically"
+						disabled={!canTransform()}
+						onClick={() => toggleTileBrushFlip('flipV')}
+					>
+						<FlipVertical2 size={14} aria-hidden="true" />
+					</Button>
+					<Button
+						size="sm"
+						variant={levelStore.tileBrush.flipD ? 'active' : 'default'}
+						aria-label="Rotate 90 degrees"
+						disabled={!canTransform()}
+						onClick={rotateTileBrushCW}
+					>
+						<RotateCw size={14} aria-hidden="true" />
+					</Button>
+					<Button
+						size="sm"
+						variant="ghost"
+						disabled={!canTransform()}
+						onClick={() => setTileBrush({ flipH: false, flipV: false, flipD: false })}
+					>
+						Reset
+					</Button>
+				</ToolGroup>
 			</section>
-
-			<Separator />
 
 			<section class="zylem-level-layer">
 				<header class="zylem-level-layer__head">
@@ -166,7 +129,7 @@ export const TilemapDecorationSection: Component = () => {
 					<Badge tone="neutral">{activeAtlas().atlas?.count ?? 0} tiles</Badge>
 				</header>
 				<Show when={(tilemap()?.atlases.length ?? 0) > 1}>
-					<PropertyList>
+					<PropertyList labelWidth="64px">
 						<PropertyRow label="Atlas">
 							<Select
 								aria-label="Tileset atlas"
@@ -182,7 +145,16 @@ export const TilemapDecorationSection: Component = () => {
 						</PropertyRow>
 					</PropertyList>
 				</Show>
-				<Show when={activeAtlas().atlas}>
+				<Show
+					when={activeLayer() && activeAtlas().atlas}
+					fallback={
+						<p class="zylem-transform-empty">
+							{activeLayer()
+								? 'No tileset available.'
+								: 'Add a layer under Map Size & Layers to paint.'}
+						</p>
+					}
+				>
 					{(atlas) => (
 						<TilemapAtlasGrid
 							atlas={atlas()}

@@ -28,22 +28,18 @@ import {
 	selectAuthoringMode,
 } from '../../src/dev/harness-modes';
 
-const LEVEL_MODES = [
-	'level-builder-mesh',
-	'level-builder-navigation',
-	'level-builder-decoration',
-] as const;
+const LEVEL_MODES = ['level-2d', 'tile-editor', 'world-mesh', 'material-decorator'] as const;
 
 describe('harness modes', () => {
-	it('names the seven modes', () => {
+	it('lists the two shared modes first, followed by 2D and 3D modes', () => {
 		expect(HARNESS_MODES.map((mode) => mode.id)).toEqual([
 			'game-preview',
-			'stage-editor',
-			'level-builder-mesh',
-			'level-builder-navigation',
-			'level-builder-decoration',
-			'hud-view',
 			'entity-editor',
+			'hud-view',
+			'level-2d',
+			'tile-editor',
+			'world-mesh',
+			'material-decorator',
 		]);
 	});
 
@@ -59,8 +55,8 @@ describe('harness modes', () => {
 		});
 	});
 
-	it('gives Stage Editor debug, select, a camera menu, play, and the stage tools', () => {
-		expect(harnessModeProfile('stage-editor')).toMatchObject({
+	it('gives Entity Inspector debug, select, a camera menu, play, and the stage tools', () => {
+		expect(harnessModeProfile('entity-editor')).toMatchObject({
 			camera: 'game',
 			cameraLayer: false,
 			debug: true,
@@ -76,15 +72,17 @@ describe('harness modes', () => {
 				'add-object',
 				'delete',
 				'play',
+				'geometry',
+				'collision',
 				'undo',
 				'redo',
 			],
 		});
 	});
 
-	it('gives Level Mesh the solid layer and the geometry tools', () => {
-		expect(harnessModeProfile('level-builder-mesh')).toMatchObject({
-			label: 'Level Mesh',
+	it('gives World Mesh Editor the solid layer and the geometry tools', () => {
+		expect(harnessModeProfile('world-mesh')).toMatchObject({
+			label: 'World Mesh Editor',
 			camera: null,
 			cameraLayer: false,
 			debug: true,
@@ -106,6 +104,13 @@ describe('harness modes', () => {
 				'shear-brush',
 				'subdivide-brush',
 				'duplicate-selection',
+				'add-spawn',
+				'add-trigger',
+				'navmesh',
+				'test-path',
+				'terrain-tag',
+				'directional-vector',
+				'obstacle-brush',
 				'undo',
 				'redo',
 			],
@@ -116,35 +121,30 @@ describe('harness modes', () => {
 		for (const action of ['edge', 'face', 'shear', 'edge-brush', 'face-brush', 'shear-brush']) {
 			expect(isHarnessSlot(action)).toBe(false);
 		}
-		expect(isHarnessSlot('navmesh')).toBe(true);
+		expect(isHarnessSlot('navmesh')).toBe(false);
 	});
 
-	it('gives Map Navigation the entity layer and the game tools', () => {
-		expect(harnessModeProfile('level-builder-navigation')).toMatchObject({
-			label: 'Map Navigation',
-			layer: 'entity',
-			context: [
-				'snap',
-				'grid',
-				'translate',
-				'rotate',
-				'scale',
-				'add-spawn',
-				'add-trigger',
-				'delete',
-				'navmesh',
-				'terrain-tag',
-				'directional-vector',
-				'obstacle-brush',
-				'undo',
-				'redo',
-			],
-		});
+	it('keeps collision separate from tile painting and marks unfinished tools as disabled', () => {
+		const level = harnessModeProfile('level-2d');
+		const tiles = harnessModeProfile('tile-editor');
+		expect(level.context).toContain('draw-collision-box');
+		expect(level.context).not.toContain('tile-paint');
+		expect(tiles.context).toContain('tile-paint');
+		expect(tiles.context).toContain('add-spawn');
+		expect(tiles.context).toContain('add-trigger');
+		expect(tiles.context).not.toContain('draw-collision-box');
+		expect(level.context.filter(isHarnessSlot)).toEqual([
+			'parallax-x',
+			'parallax-y',
+			'navigation-2d',
+			'place-camera',
+		]);
+		expect(tiles.context.filter(isHarnessSlot)).toEqual(['stamp-maker', 'place-actor']);
 	});
 
-	it('gives Decorations the doodad layer and the look tools', () => {
-		expect(harnessModeProfile('level-builder-decoration')).toMatchObject({
-			label: 'Decoration',
+	it('gives Material Decorator the doodad layer and the look tools', () => {
+		expect(harnessModeProfile('material-decorator')).toMatchObject({
+			label: 'Material Decorator',
 			layer: 'doodad',
 			context: [
 				'snap',
@@ -155,6 +155,7 @@ describe('harness modes', () => {
 				'add-doodad',
 				'delete',
 				'uv-brush',
+				'material-editor',
 				'decal',
 				'splat',
 				'undo',
@@ -172,10 +173,9 @@ describe('harness modes', () => {
 				'select',
 				'camera',
 				'panel',
-				'stage-editor',
-				...LEVEL_MODES,
-				'hud-view',
 				'entity-editor',
+				'hud-view',
+				...LEVEL_MODES,
 			]);
 			expect(profile.cameraLayer).toBe(false);
 			expect(profile.context.slice(0, 5)).toEqual(['snap', 'grid', 'translate', 'rotate', 'scale']);
@@ -191,7 +191,7 @@ describe('harness modes', () => {
 
 	it('gives HUD View and Entity Inspector their slots', () => {
 		expect(harnessModeProfile('hud-view')).toMatchObject({
-			label: 'HUD Creator',
+			label: 'HUD',
 			camera: 'game',
 			captureKeys: false,
 			layer: null,
@@ -217,6 +217,7 @@ describe('harness modes', () => {
 			'scale',
 			'add-object',
 			'delete',
+			'play',
 			'geometry',
 			'collision',
 			'undo',
@@ -250,13 +251,13 @@ describe('applyHarnessMode', () => {
 		stopCapture = [];
 	});
 
-	it('opens Level Builder - Mesh with nothing armed', () => {
-		applyHarnessMode('stage-editor');
+	it('opens World Mesh Editor with nothing armed', () => {
+		applyHarnessMode('entity-editor');
 		setDebugTool('add');
 		setArmedType('box');
 		toolMessages = [];
 
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(levelState.active).toBe(true);
 		expect(levelState.activeLayer).toBe('solid');
 		expect(getDebugTool()).toBe('none');
@@ -267,59 +268,59 @@ describe('applyHarnessMode', () => {
 	});
 
 	it('keeps an armed brush when its common mode button is pressed again', () => {
-		selectAuthoringMode('level-builder-mesh');
+		selectAuthoringMode('world-mesh');
 		setDebugTool('brush');
 		toolMessages = [];
-		selectAuthoringMode('level-builder-mesh');
+		selectAuthoringMode('world-mesh');
 		expect(getDebugTool()).toBe('brush');
 		expect(toolMessages).toEqual([]);
 	});
 
 	it('tells the game nothing is armed even when the editor already thought so', () => {
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(toolMessages).toEqual(['none']);
 	});
 
 	it('disarms a level tool when switching between level modes', () => {
-		applyHarnessMode('level-builder-navigation');
+		applyHarnessMode('material-decorator');
 		setDebugTool('add');
 		levelState.placement = { kind: 'spawn' };
 		levelState.elementMode = 'face';
 
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(getDebugTool()).toBe('none');
 		expect(levelState.placement).toBeNull();
 		expect(levelState.elementMode).toBe('object');
 
 		setDebugTool('brush');
-		applyHarnessMode('level-builder-decoration');
+		applyHarnessMode('material-decorator');
 		expect(getDebugTool()).toBe('none');
 		expect(levelState.activeLayer).toBe('doodad');
 	});
 
-	it('puts the UV brush down on the way out of Decorations', () => {
-		applyHarnessMode('level-builder-decoration');
+	it('puts the UV brush down on the way out of Material Decorator', () => {
+		applyHarnessMode('material-decorator');
 		togglePaintTool();
 		expect(getDebugTool()).toBe('paint');
 
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(getDebugTool()).toBe('none');
 
-		applyHarnessMode('level-builder-decoration');
+		applyHarnessMode('material-decorator');
 		togglePaintTool();
 		toolMessages = [];
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		expect(getDebugTool()).toBe('none');
 		expect(toolMessages).toEqual(['none']);
 	});
 
-	it('returns to Stage Editor from the common toolbar and releases the level brush', () => {
-		applyHarnessMode('level-builder-mesh');
+	it('returns to Entity Inspector from the common toolbar and releases the level brush', () => {
+		applyHarnessMode('world-mesh');
 		setDebugTool('brush');
 		toolMessages = [];
 
-		selectAuthoringMode('stage-editor');
-		expect(harnessModeState.id).toBe('stage-editor');
+		selectAuthoringMode('entity-editor');
+		expect(harnessModeState.id).toBe('entity-editor');
 		expect(levelState.active).toBe(false);
 		expect(getDebugTool()).toBe('none');
 		expect(toolMessages).toEqual(['none']);
@@ -327,7 +328,7 @@ describe('applyHarnessMode', () => {
 
 	it('keeps the camera and the debug flag when the mode changes', () => {
 		harnessModeState.id = null;
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		expect(viewState.preset).toBe('game');
 		expect(debugStore.debug).toBe(true);
 
@@ -339,7 +340,7 @@ describe('applyHarnessMode', () => {
 		const debugMessages: boolean[] = [];
 		const stop = channel.on('debug:set', ({ enabled }) => debugMessages.push(enabled));
 
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(viewState.preset).toBe('perspective');
 		expect(viewState.camera).toBe(true);
 		expect(debugStore.debug).toBe(false);
@@ -351,15 +352,15 @@ describe('applyHarnessMode', () => {
 	it('keeps an already framed view when a level builder is the first or reset mode', () => {
 		harnessModeState.id = null;
 		setViewPreset('side');
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(viewState.preset).toBe('side');
-		applyHarnessMode('level-builder-navigation', { resetView: true });
+		applyHarnessMode('material-decorator', { resetView: true });
 		expect(viewState.preset).toBe('side');
 	});
 
 	it('forces the game camera and debug off for the hidden fallback', () => {
 		harnessModeState.id = null;
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		expect(viewState.preset).toBe('game');
 		expect(debugStore.debug).toBe(true);
 
@@ -374,7 +375,7 @@ describe('applyHarnessMode', () => {
 
 	it('leaves the camera and debug flag when Game Preview is selected', () => {
 		harnessModeState.id = null;
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		setViewPreset('perspective');
 		setDebugStore('debug', true);
 
@@ -385,7 +386,7 @@ describe('applyHarnessMode', () => {
 	});
 
 	it('keeps a tool the next mode still shows', () => {
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('world-mesh');
 		setDebugTool('rotate');
 		toolMessages = [];
 
@@ -442,13 +443,14 @@ describe('the level document across modes', () => {
 		loadLevelDocument(oneSolid());
 		expect(messages).toEqual([]);
 
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		expect(messages).toEqual([{ kind: 'sync', tools: false, selectedIds: [] }]);
 	});
 
 	it('stays in the game through every mode', () => {
 		loadLevelDocument(oneSolid());
 		for (const { id } of HARNESS_MODES) {
+			if (id === 'level-2d' || id === 'tile-editor') continue;
 			applyHarnessMode(id);
 			const expected: LevelMessage =
 				id === 'game-preview'
@@ -462,10 +464,10 @@ describe('the level document across modes', () => {
 
 	it('is sent once when a mode outside the level builders is entered', () => {
 		loadLevelDocument(oneSolid());
-		for (const from of ['game-preview', 'level-builder-mesh'] as const) {
+		for (const from of ['game-preview', 'world-mesh'] as const) {
 			applyHarnessMode(from);
 			messages = [];
-			applyHarnessMode('stage-editor');
+			applyHarnessMode('entity-editor');
 			expect(messages, from).toEqual([{ kind: 'sync', tools: false, selectedIds: [] }]);
 		}
 		harnessModeState.id = null;
@@ -478,7 +480,7 @@ describe('the level document across modes', () => {
 
 	it('keeps the preview when a level builder is left, and drops what its tools had selected', () => {
 		loadLevelDocument(oneSolid());
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		selectLevelObject('wall');
 		levelState.elementMode = 'face';
 		messages = [];
@@ -493,7 +495,7 @@ describe('the level document across modes', () => {
 
 	it('is played in Game Preview and previewed again on the way out', () => {
 		loadLevelDocument(oneSolid());
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		messages = [];
 
 		applyHarnessMode('game-preview');
@@ -508,7 +510,7 @@ describe('the level document across modes', () => {
 		loadLevelDocument(oneSolid());
 		expect(messages).toEqual([{ kind: 'play', solids: 1 }]);
 
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		messages = [];
 		loadLevelDocument({
 			...oneSolid(),
@@ -521,48 +523,61 @@ describe('the level document across modes', () => {
 	});
 
 	it('is not sent while empty, so a level the game plays itself is left alone', () => {
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		applyHarnessMode('game-preview');
 		applyHarnessMode('entity-editor');
 		expect(messages).toEqual([]);
 
 		// A level builder is where an empty document gets its first solid.
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		expect(messages).toEqual([{ kind: 'sync', tools: true, selectedIds: [] }]);
 	});
 
 	it('is sent empty once the game holds it, so deleting the last solid shows', () => {
 		loadLevelDocument(oneSolid());
-		applyHarnessMode('level-builder-mesh');
+		applyHarnessMode('world-mesh');
 		selectLevelObject('wall');
 		deleteLevelSelection();
 		messages = [];
 
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		expect(messages).toEqual([{ kind: 'sync', tools: false, selectedIds: [] }]);
 	});
 
 	it('keeps the tool and the level selection when asked to', () => {
 		loadLevelDocument(oneSolid());
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('entity-editor');
 		setDebugTool('select');
 		levelState.selectedIds = ['wall'];
 		messages = [];
 
-		applyHarnessMode('level-builder-mesh', { keepTool: true });
+		applyHarnessMode('world-mesh', { keepTool: true });
 		expect(getDebugTool()).toBe('select');
 		expect(levelState.selectedIds).toEqual(['wall']);
 		expect(messages).toEqual([{ kind: 'sync', tools: true, selectedIds: ['wall'] }]);
 	});
 
-	it('announces a change of mode, and not the same mode again', () => {
+	it('accepts old host commands and publishes only current mode ids', () => {
 		const seen: string[] = [];
 		const stop = onHarnessModeChange((id) => seen.push(id));
 		applyHarnessMode('stage-editor');
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('level-builder-navigation');
+		expect(levelState.activeLayer).toBe('entity');
+		applyHarnessMode('level-builder-mesh');
+		expect(levelState.activeLayer).toBe('solid');
+		applyHarnessMode('level-builder-decoration');
+		stop();
+		expect(seen).toEqual(['entity-editor', 'world-mesh', 'material-decorator']);
+	});
+
+	it('announces a change of mode, and not the same mode again', () => {
+		const seen: string[] = [];
+		const stop = onHarnessModeChange((id) => seen.push(id));
+		applyHarnessMode('entity-editor');
+		applyHarnessMode('entity-editor');
 		applyHarnessMode('hud-view');
 		stop();
 		applyHarnessMode('entity-editor');
-		expect(seen).toEqual(['stage-editor', 'hud-view']);
+		expect(seen).toEqual(['entity-editor', 'hud-view']);
 	});
 });

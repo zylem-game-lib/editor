@@ -14,7 +14,6 @@ import {
 	NumberField,
 	PropertyList,
 	Select,
-	Separator,
 	SidebarItem,
 } from '@zylem/ui/components';
 import ArrowDown from 'lucide-solid/icons/arrow-down';
@@ -34,7 +33,6 @@ import {
 	resizeTilemapGrid,
 	selectLevelRow,
 	setAtlasCollisionEntry,
-	setShowTileCollision,
 	setTileBrush,
 	updateTilemapCollision,
 	updateTilemapLayer,
@@ -44,10 +42,10 @@ import { TilemapAtlasGrid, tileCollisionSpecOf } from './TilemapAtlasGrid';
 type AtlasPaintMode = 'cycle' | TileAtlasCollisionSpec;
 
 const COLLISION_MODE_OPTIONS: Array<{ value: AtlasPaintMode; label: string }> = [
-	{ value: 'cycle', label: 'Cycle (None / Solid / 1-Way)' },
-	{ value: 'solid', label: 'Paint Solid' },
-	{ value: 'oneWay', label: 'Paint One-Way' },
-	{ value: 'none', label: 'Clear Collision' },
+	{ value: 'cycle', label: 'Cycle types' },
+	{ value: 'solid', label: 'Solid' },
+	{ value: 'oneWay', label: 'One-way' },
+	{ value: 'none', label: 'Clear' },
 ];
 
 function nextCycledSpec(current: TileAtlasCollisionSpec): TileAtlasCollisionSpec {
@@ -65,10 +63,7 @@ function toolHint(tool: string): string | null {
 	return null;
 }
 
-/**
- * 2D Level Mesh panel: map-space collision bounds, per-tile atlas collision,
- * tile layer stack, and map dimensions.
- */
+/** Custom bounds and collision rules for individual tiles. */
 export const TilemapMeshSection: Component = () => {
 	const tilemap = () => levelStore.document.tilemap;
 	const selectedIds = createMemo(() => new Set(levelStore.selectedIds));
@@ -96,8 +91,6 @@ export const TilemapMeshSection: Component = () => {
 		return collisionEntries().find((entry) => selected.has(entry.id)) ?? null;
 	});
 
-	const firstLayer = () => tilemap()?.layers[0];
-
 	const addDefaultBox = () => {
 		const map = tilemap();
 		if (!map) return;
@@ -122,22 +115,10 @@ export const TilemapMeshSection: Component = () => {
 	};
 
 	return (
-		<div class="panel-content">
-			<PropertyList>
-				<PropertyRow label="Overlay">
-					<Checkbox
-						label="Show collision bounds"
-						checked={levelStore.showTileCollision}
-						onChange={setShowTileCollision}
-					/>
-				</PropertyRow>
-			</PropertyList>
-
+		<>
 			<Show when={toolHint(debugStore.tool)}>
 				{(hint) => <Callout tone="info">{hint()}</Callout>}
 			</Show>
-
-			<Separator />
 
 			<section class="zylem-level-layer">
 				<header class="zylem-level-layer__head">
@@ -188,16 +169,14 @@ export const TilemapMeshSection: Component = () => {
 				</Show>
 			</section>
 
-			<Separator />
-
 			<section class="zylem-level-layer">
 				<header class="zylem-level-layer__head">
-					<span class="zylem-level-layer__name">Per-Tile Atlas Collision</span>
+					<span class="zylem-level-layer__name">Tile Collision</span>
 					<Badge tone="info">
 						{Object.keys(activeAtlas().atlas?.collision ?? {}).length} tiles
 					</Badge>
 				</header>
-				<PropertyList>
+				<PropertyList labelWidth="64px">
 					<Show when={(tilemap()?.atlases.length ?? 0) > 1}>
 						<PropertyRow label="Atlas">
 							<Select
@@ -213,9 +192,10 @@ export const TilemapMeshSection: Component = () => {
 							/>
 						</PropertyRow>
 					</Show>
-					<PropertyRow label="Click sets">
+					<PropertyRow label="Brush">
 						<Select
 							aria-label="Atlas collision brush"
+							disabled={!activeAtlas().atlas?.count}
 							value={atlasPaintMode()}
 							options={COLLISION_MODE_OPTIONS}
 							onChange={(value) => {
@@ -234,12 +214,19 @@ export const TilemapMeshSection: Component = () => {
 					)}
 				</Show>
 			</section>
+		</>
+	);
+};
 
-			<Separator />
-
+/** Tile layer stack and shared map dimensions in the 2D Tile Editor. */
+export const TilemapLayersSection: Component = () => {
+	const tilemap = () => levelStore.document.tilemap;
+	const firstLayer = () => tilemap()?.layers[0];
+	return (
+		<div class="panel-content zylem-tilemap-panel">
 			<section class="zylem-level-layer">
 				<header class="zylem-level-layer__head">
-					<span class="zylem-level-layer__name">Map Size & Layers</span>
+					<span class="zylem-level-layer__name">Tile Layers</span>
 					<Badge tone="neutral">{tilemap()?.layers.length ?? 0}</Badge>
 					<Button size="sm" variant="ghost" onClick={() => addTilemapLayer()}>
 						<Plus size={12} aria-hidden="true" /> Layer
@@ -247,7 +234,7 @@ export const TilemapMeshSection: Component = () => {
 				</header>
 				<Show when={firstLayer()}>
 					{(layer) => (
-						<PropertyList>
+						<PropertyList labelWidth="96px">
 							<PropertyRow label="Width (tiles)">
 								<NumberField
 									aria-label="Map width in tiles"
@@ -362,8 +349,8 @@ const CollisionBoundInspector: Component<{ id: string; shape: TileCollision }> =
 
 	return (
 		<div class="zylem-tilemap-inspector">
-			<PropertyList>
-				<PropertyRow label="Behavior">
+			<PropertyList labelWidth="64px">
+				<PropertyRow label="Type">
 					<Checkbox
 						label="One-way ledge"
 						checked={Boolean(props.shape.oneWay)}

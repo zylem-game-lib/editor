@@ -10,15 +10,6 @@ import type { LevelElementMode, LevelPlacementArm, NavigationTool } from '@zylem
 import { type HarnessModeId, harnessModeProfile } from '../../dev/harness-modes';
 import type { DebugTools } from '../entities/entities-state';
 
-export type ModeDefaultViewId =
-	| 'game'
-	| 'stage'
-	| 'level-mesh'
-	| 'navigation'
-	| 'decoration'
-	| 'hud'
-	| 'entity-inspector';
-
 export type ToolOverrideViewId =
 	| 'transform'
 	| 'draw-brush'
@@ -29,7 +20,7 @@ export type ToolOverrideViewId =
 	| 'level-placement'
 	| 'mesh-elements';
 
-export type SidePanelViewId = ModeDefaultViewId | ToolOverrideViewId;
+export type SidePanelViewId = HarnessModeId | ToolOverrideViewId;
 
 export interface SidePanelContext {
 	mode: HarnessModeId;
@@ -48,16 +39,6 @@ export interface SidePanelViewDescriptor {
 	modeLabel: string;
 }
 
-const MODE_DEFAULT_VIEWS: Record<HarnessModeId, { id: ModeDefaultViewId; title: string }> = {
-	'game-preview': { id: 'game', title: 'Game' },
-	'stage-editor': { id: 'stage', title: 'Stage' },
-	'level-builder-mesh': { id: 'level-mesh', title: 'Level Mesh' },
-	'level-builder-navigation': { id: 'navigation', title: 'Map Navigation' },
-	'level-builder-decoration': { id: 'decoration', title: 'Decoration' },
-	'hud-view': { id: 'hud', title: 'HUD Creator' },
-	'entity-editor': { id: 'entity-inspector', title: 'Entity Inspector' },
-};
-
 const TRANSFORM_TOOLS = new Set<DebugTools>(['translate', 'rotate', 'scale']);
 const TERRAIN_SCULPT_TOOLS = new Set<DebugTools>([
 	'terrain-plane',
@@ -68,17 +49,29 @@ const TERRAIN_SCULPT_TOOLS = new Set<DebugTools>([
 function resolveToolOverride(
 	ctx: SidePanelContext
 ): { id: ToolOverrideViewId; title: string } | null {
-	if (TRANSFORM_TOOLS.has(ctx.tool)) {
+	// TransformSection edits live entities. Level picks need their own inspector while moving.
+	if (ctx.mode === 'entity-editor' && TRANSFORM_TOOLS.has(ctx.tool)) {
 		return { id: 'transform', title: 'Transform' };
 	}
+	if (ctx.mode === 'material-decorator' && ctx.tool === 'paint') {
+		return { id: 'uv-brush', title: 'UV Brush' };
+	}
+	if (
+		(ctx.mode === 'world-mesh' || ctx.mode === 'tile-editor') &&
+		ctx.tool === 'add' &&
+		(ctx.placement?.kind === 'spawn' || ctx.placement?.kind === 'trigger')
+	) {
+		return {
+			id: 'level-placement',
+			title: ctx.placement.kind === 'spawn' ? 'Place Spawn' : 'Place Trigger',
+		};
+	}
+	if (ctx.mode !== 'world-mesh') return null;
 	if (TERRAIN_SCULPT_TOOLS.has(ctx.tool)) {
 		return { id: 'terrain-brush', title: 'Terrain Brush' };
 	}
 	if (ctx.tool === 'terrain-tag') {
 		return { id: 'terrain-tag', title: 'Terrain Tags' };
-	}
-	if (ctx.tool === 'paint') {
-		return { id: 'uv-brush', title: 'UV Brush' };
 	}
 	if (ctx.tool === 'brush') {
 		return { id: 'draw-brush', title: 'Draw Brush' };
@@ -91,26 +84,15 @@ function resolveToolOverride(
 		};
 		return { id: 'navigation-tool', title: titles[ctx.navigationTool] };
 	}
-	if (
-		ctx.tool === 'add' &&
-		(ctx.placement?.kind === 'spawn' || ctx.placement?.kind === 'trigger')
-	) {
-		return {
-			id: 'level-placement',
-			title: ctx.placement.kind === 'spawn' ? 'Place Spawn' : 'Place Trigger',
+	if (ctx.tool === 'clip') return { id: 'mesh-elements', title: 'Clip Brush' };
+	if (ctx.tool === 'shear') return { id: 'mesh-elements', title: 'Shear Face' };
+	if (ctx.elementMode !== 'object') {
+		const labels: Record<Exclude<LevelElementMode, 'object'>, string> = {
+			vertex: 'Vertex Mode',
+			edge: 'Edge Mode',
+			face: 'Face Mode',
 		};
-	}
-	if (ctx.mode === 'level-builder-mesh') {
-		if (ctx.tool === 'clip') return { id: 'mesh-elements', title: 'Clip Brush' };
-		if (ctx.tool === 'shear') return { id: 'mesh-elements', title: 'Shear Face' };
-		if (ctx.elementMode !== 'object') {
-			const labels: Record<Exclude<LevelElementMode, 'object'>, string> = {
-				vertex: 'Vertex Mode',
-				edge: 'Edge Mode',
-				face: 'Face Mode',
-			};
-			return { id: 'mesh-elements', title: labels[ctx.elementMode] };
-		}
+		return { id: 'mesh-elements', title: labels[ctx.elementMode] };
 	}
 	return null;
 }
@@ -127,10 +109,9 @@ export function resolveSidePanelView(ctx: SidePanelContext): SidePanelViewDescri
 			modeLabel,
 		};
 	}
-	const fallback = MODE_DEFAULT_VIEWS[ctx.mode];
 	return {
-		id: fallback.id,
-		title: fallback.title,
+		id: ctx.mode,
+		title: modeLabel,
 		isToolOverride: false,
 		modeLabel,
 	};

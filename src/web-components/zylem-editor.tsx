@@ -30,6 +30,8 @@ import {
 	type HarnessModeApplyOptions,
 	type HarnessModeId,
 	harnessCapturesKeys,
+	installModeGuard,
+	type LegacyModeId,
 	onHarnessModeChange,
 } from '../dev/harness-modes';
 
@@ -281,6 +283,7 @@ export class ZylemEditorElement extends HTMLElement {
 			// the gizmo snaps to whatever the toolbar shows.
 			connectTransformState(),
 			connectViewState(),
+			installModeGuard(),
 			installHistoryShortcuts({ enabled: this._config.enableUndoShortcut !== false }),
 			installToolShortcuts({ enabled: this._config.enableEscapeShortcut !== false }),
 			// Read per keystroke: the controller arrives after the first render, and
@@ -401,7 +404,7 @@ export class ZylemEditorElement extends HTMLElement {
 	 * `resetView` is set. The common toolbar and scene picks use the same modes.
 	 * `zylem-editor-mode` (`EDITOR_MODE_EVENT`) keeps host controls in sync.
 	 */
-	setMode(mode: HarnessModeId, options?: HarnessModeApplyOptions) {
+	setMode(mode: HarnessModeId | LegacyModeId, options?: HarnessModeApplyOptions) {
 		applyHarnessMode(mode, options);
 	}
 

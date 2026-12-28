@@ -38,25 +38,48 @@ transform exports in `src/index.ts`.
 
 ## Editor toolbars
 
-The **common toolbar** floats over the scene. Drag its grip to move it. It holds
-Save and Load, followed by Debug, Select, Camera, and Panel. The mode buttons
-stay in place when the side panel closes or the mode changes. Choose **Stage
-Editor** at the start of that group to return to the default editing tools.
+The **common toolbar** floats over the scene. Drag its grip to move it. Save,
+Load, Debug, Select, Camera, and Panel appear above the mode buttons. The editor
+opens in **Entity Inspector** with the gameplay camera. Expand **Stage Details**
+to inspect the stage configuration or export the stage.
 
-The **options toolbar** stays in the top dock. Snap to grid and Show grid come
-first, followed by Move, Rotate, Scale, the current mode's editing tools, and
-Undo and Redo. The mode button and its options share a color.
+Both the **2D** and **3D** groups stay visible. Loading a level with a tilemap
+enables the 2D modes. Levels without a tilemap, including blank levels, enable
+the 3D modes. Press **B** to switch between Entity Inspector and level editing.
 
-| Mode | Color | Mode tools include |
-| --- | --- | --- |
-| Stage Editor | Primary blue | Add or delete an object, play or pause |
-| Level Mesh | White | Add a brush, clip, edit vertices, edges, and faces |
-| Map Navigation | Brown | Place a spawn or trigger, bake a navmesh, add a traversal link |
-| Decoration | Gold | Add a doodad, paint with the UV brush |
-| HUD Creator | Red | HUD placement and variable binding (planned) |
-| Entity Inspector | Purple | Add or delete an entity |
+| Group | Mode | Color | Tools |
+| --- | --- | --- | --- |
+| Shared | Entity Inspector | Purple | Add, inspect, transform or delete objects, Play/Pause, Stage Details |
+| Shared | HUD | Red | Inspect screen elements and open Creator's HUD editor when available |
+| 2D | 2D Level Editor | Blue | Draw collision boxes and convex polygons, edit vertices and atlas rules, inspect passability |
+| 2D | 2D Tile Editor | Brown | Paint, erase, sample and fill tiles, manage layers, place spawns and triggers |
+| 3D | World Mesh Editor | White | Build meshes, sculpt terrain, place markers and edit navigation |
+| 3D | Material Decorator | Gold | Place doodads, paint textures and edit UVs |
+
+The **options toolbar** scrolls horizontally in the top dock. Grid controls and
+transforms precede the mode's tools. Undo and Redo follow them. Disabled tools
+such as parallax, camera placement and Stamp Maker are reserved for future work.
+
+Both 2D modes share an orthographic front view. In **2D Tile Editor**, click
+**Add spawn point** or **Add box trigger**, then click anywhere in the XY plane.
+Placement uses the current snapping setting and keeps Z at zero. Edit the
+selected marker's kind or the trigger's dimensions in the side panel. Spawn
+markers describe where a game can spawn an object. Creating new catalog actors
+from this mode is disabled.
 
 Save uses the host's existing save handler. Load is visible and disabled.
+
+### Show grid
+
+The grid covers the stage and leaves one gameplay screen of extra grid on each
+side. Editor zoom doesn't change that margin. Moving, adding or deleting an
+entity updates the grid, as do Undo and Redo.
+
+The stage stores the unpadded minimum and maximum XYZ positions in
+`metadata.entityBounds`. A stable stage UUID lets previews reuse these bounds
+across reloads. Creator writes them into editable stage options on Save.
+If you move entities directly in source without changing their count, set
+`metadata.entityBounds` to `null` to remeasure on the next load.
 
 ### Planned Load dialog
 
@@ -122,15 +145,15 @@ Or manually: `pnpm version patch && git push --follow-tags`. The
 
 ## Terrain planes
 
-In **Level Mesh**, choose **Add terrain plane** and click its center in the scene. The Level panel sets the number of cells per side before placement. **Raise terrain** becomes active after placement. The same toolbar menu offers **Lower terrain**. Drag to sculpt a slope and repeat a stroke for more depth. Brush radius is measured in cells.
+In **World Mesh Editor**, choose **Add terrain plane** and click its center in the scene. The Level panel sets the number of cells per side before placement. **Raise terrain** becomes active after placement. The same toolbar menu offers **Lower terrain**. Drag to sculpt a slope and repeat a stroke for more depth. Brush radius is measured in cells.
 
-In **Decoration**, choose **UV brush** and pick a built-in or uploaded image in **Level Texture**. Drag to paint cells or use **No texture** to erase. Each cell stores one texture and its UV settings.
+In **Material Decorator**, choose **UV brush** and pick a built-in or uploaded image in **Level Texture**. Drag to paint cells or use **No texture** to erase. Each cell stores one texture and its UV settings.
 
-In **Map Navigation**, choose **Paint terrain tags**, enter a surface name such as `mud`, and drag. An empty name clears the tag. Game code can read `stage.terrainAt(characterPosition)?.tag` for a player or NPC. Each game defines the effect. Shape, texture and tag strokes each have their own undo step.
+In **World Mesh Editor**, choose **Paint terrain tags**, enter a surface name such as `mud`, and drag. An empty name clears the tag. Game code can read `stage.terrainAt(characterPosition)?.tag` for a player or NPC. Each game defines the effect. Shape, texture and tag strokes each have their own undo step.
 
-## Map Navigation
+## World navigation
 
-Choose **Map Navigation** on the floating toolbar and expand the **Map Navigation** panel. The options toolbar can bake a mesh, author a traversal link, or draw an obstacle volume.
+Choose **World Mesh Editor** on the floating toolbar and expand **Navigation** in the side panel. The options toolbar can bake a mesh, author a traversal link, or draw an obstacle volume.
 
 1. Author level solids or terrain planes and set agent radius, height, step height, slope, and voxel resolution.
 2. Click **Bake navmesh**. Toggle **Show navigation** to inspect the overlay.

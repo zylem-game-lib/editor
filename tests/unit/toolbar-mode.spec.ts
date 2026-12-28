@@ -8,10 +8,10 @@ describe('toolbar colorways', () => {
 
 	it('gives each harness mode its colorway', () => {
 		expect(toolbarModeFor('game-preview')).toBe('black');
-		expect(toolbarModeFor('stage-editor')).toBe('primary');
-		expect(toolbarModeFor('level-builder-mesh')).toBe('white');
-		expect(toolbarModeFor('level-builder-navigation')).toBe('brown');
-		expect(toolbarModeFor('level-builder-decoration')).toBe('gold');
+		expect(toolbarModeFor('level-2d')).toBe('primary');
+		expect(toolbarModeFor('tile-editor')).toBe('brown');
+		expect(toolbarModeFor('world-mesh')).toBe('white');
+		expect(toolbarModeFor('material-decorator')).toBe('gold');
 		expect(toolbarModeFor('hud-view')).toBe('red');
 		expect(toolbarModeFor('entity-editor')).toBe('purple');
 	});

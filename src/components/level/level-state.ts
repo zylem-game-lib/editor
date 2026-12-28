@@ -186,6 +186,7 @@ const redoStack: LevelHistoryEntry[] = [];
 
 /** Whether a sync or a play has gone out since the last close, so the game holds this document. */
 let mirrored = false;
+let lastPreviewDocument: LevelDocument | null = null;
 let stageSource: GameToEditorMessages['level:source'] | null = null;
 let hasProjectDocument = false;
 
@@ -320,6 +321,7 @@ export function setLevelPlaying(playing: boolean): void {
 
 function closeLevelPreview(): void {
 	mirrored = false;
+	lastPreviewDocument = null;
 	sendLevelClose();
 }
 
@@ -346,14 +348,23 @@ export function syncLevelDocument(): void {
 	if (!levelState.active && !mirrored && isEmptyLevel(levelState.document)) return;
 	mirrored = true;
 	if (levelState.playing && !levelState.active) {
+		lastPreviewDocument = null;
 		sendLevelPlay(cloneLevelDocument(levelState.document));
 		return;
 	}
 	// Hidden layers, hidden sectors, and the sector tint are aids of the level
 	// tools. Without the tools the whole level is shown, as it plays.
 	const tools = levelState.active;
+	const documentChange =
+		lastPreviewDocument === levelState.document
+			? 'none'
+			: lastPreviewDocument || levelHasUnsavedChanges()
+				? 'edit'
+				: 'load';
+	lastPreviewDocument = levelState.document;
 	sendLevelSync({
 		document: cloneLevelDocument(levelState.document),
+		documentChange,
 		hiddenLayers: tools ? [...levelState.hiddenLayers] : [],
 		hiddenSectors: tools ? [...levelState.hiddenSectors] : [],
 		showSectorTint: tools && levelState.showSectorTint,
@@ -902,6 +913,7 @@ export function receiveLevelSource(source: GameToEditorMessages['level:source'])
 }
 
 function replaceLevelDocument(document: LevelDocument): void {
+	lastPreviewDocument = null;
 	levelState.document = cloneLevelDocument(document);
 	levelState.selectedIds = [];
 	levelState.selectedElements = [];
@@ -932,6 +944,7 @@ function normalizeTileBrush(document: LevelDocument): void {
 
 /** Test hook. Does not talk to the game. */
 export function resetLevelEditor(): void {
+	lastPreviewDocument = null;
 	stageSource = null;
 	hasProjectDocument = false;
 	levelState.active = false;

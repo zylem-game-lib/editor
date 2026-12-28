@@ -3,12 +3,20 @@
  * entity list, thumbnails, and the undo history together.
  */
 
-import type { StageSnapshotPayload } from '@zylem/bridge';
+import type { GameToEditorMessages, StageSnapshotPayload } from '@zylem/bridge';
 import { clearEntityThumbnails } from '../components/entities/thumbnail-store';
 import { clearHistory } from '../components/history/history-store';
 import { resetNavigationState } from '../components/navigation/navigation-state';
 import { stageState } from '../components/stages/stage-state';
 import { adoptInlineThumbnails, replaceEntities } from './sync-entities';
+
+/** A new measurement belongs to one load and leaves the edit history intact. */
+export function applyStageMetadata({
+	stageId,
+	metadata,
+}: GameToEditorMessages['stage:metadata']): void {
+	if (stageState.config?.id === stageId) stageState.config.metadata = metadata;
+}
 
 export function applyStageSnapshot(snapshot: StageSnapshotPayload): void {
 	if (stageState.config?.id !== snapshot.stage?.id) resetNavigationState();

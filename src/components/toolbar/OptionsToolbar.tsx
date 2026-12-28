@@ -1,31 +1,39 @@
+import { atlasForGid } from '@zylem/bridge';
 import { Toolbar as CommandStrip, Separator, ToolbarButton } from '@zylem/ui/components';
 import Box from 'lucide-solid/icons/box';
 import BrickWall from 'lucide-solid/icons/brick-wall';
+import Camera from 'lucide-solid/icons/camera';
 import Crosshair from 'lucide-solid/icons/crosshair';
 import Eraser from 'lucide-solid/icons/eraser';
 import Eye from 'lucide-solid/icons/eye';
 import Image from 'lucide-solid/icons/image';
 import Link from 'lucide-solid/icons/link';
 import MapIcon from 'lucide-solid/icons/map';
+import MoveHorizontal from 'lucide-solid/icons/move-horizontal';
 import MoveRight from 'lucide-solid/icons/move-right';
+import MoveVertical from 'lucide-solid/icons/move-vertical';
 import PaintBucket from 'lucide-solid/icons/paint-bucket';
 import Paintbrush from 'lucide-solid/icons/paintbrush';
+import Palette from 'lucide-solid/icons/palette';
 import Pentagon from 'lucide-solid/icons/pentagon';
 import Pipette from 'lucide-solid/icons/pipette';
 import RectangleHorizontal from 'lucide-solid/icons/rectangle-horizontal';
 import RotateCw from 'lucide-solid/icons/rotate-cw';
+import Route from 'lucide-solid/icons/route';
 import Shield from 'lucide-solid/icons/shield';
 import SprayCan from 'lucide-solid/icons/spray-can';
 import Square from 'lucide-solid/icons/square';
+import Stamp from 'lucide-solid/icons/stamp';
 import Tags from 'lucide-solid/icons/tags';
 import FlipVertical2 from 'lucide-solid/icons/triangles-centerline-dashed-horizontal';
 import FlipHorizontal2 from 'lucide-solid/icons/triangles-centerline-dashed-vertical';
+import UserPlus from 'lucide-solid/icons/user-plus';
 import { type Component, For, Show } from 'solid-js';
 import {
 	currentToolbarMode,
 	HARNESS_SLOT_LABELS,
 	type HarnessContextAction,
-	resolvedModeContext,
+	harnessModeProfile,
 } from '../../dev/harness-modes';
 import { debugStore } from '../editor-store';
 import {
@@ -34,7 +42,12 @@ import {
 	toggleShowTileCollision,
 	toggleTileBrushFlip,
 } from '../level/level-state';
-import { armNavigationTool, bakeNavigation, navigationStore } from '../navigation/navigation-state';
+import {
+	armNavigationTool,
+	bakeNavigation,
+	navigationDisplayState,
+	navigationStore,
+} from '../navigation/navigation-state';
 import { AddButton } from './AddButton';
 import { startsOptionsGroup } from './context-actions';
 import { DeleteButton } from './DeleteButton';
@@ -59,6 +72,11 @@ import { togglePaintTool, toggleTerrainTool, toggleTilemapTool } from './toolbar
 import { toolbarModeFor } from './toolbar-mode';
 
 const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
+	const hasLayer = () => !!levelStore.document.tilemap?.layers[levelStore.tileBrush.layerIndex];
+	const hasTile = () => {
+		const map = levelStore.document.tilemap;
+		return !!map && !!atlasForGid(map.atlases, levelStore.tileBrush.gid);
+	};
 	switch (props.action) {
 		case 'navmesh':
 			return (
@@ -70,6 +88,19 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 					<MapIcon class="zylem-icon" />
 				</ToolbarButton>
 			);
+		case 'test-path': {
+			const ready = () => navigationDisplayState(navigationStore, levelStore.document) === 'ready';
+			return (
+				<ToolbarButton
+					label={ready() ? 'Test path' : 'Test path (bake a current navmesh first)'}
+					disabled={!ready()}
+					selected={navigationStore.tool === 'path'}
+					onClick={() => armNavigationTool('path')}
+				>
+					<Route class="zylem-icon" />
+				</ToolbarButton>
+			);
+		}
 		case 'directional-vector':
 			return (
 				<ToolbarButton
@@ -198,6 +229,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Paint tiles"
+					disabled={!hasLayer() || !hasTile()}
 					selected={debugStore.tool === 'tile-paint'}
 					onClick={() => toggleTilemapTool('tile-paint')}
 				>
@@ -208,6 +240,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Erase tiles"
+					disabled={!hasLayer()}
 					selected={debugStore.tool === 'tile-erase'}
 					onClick={() => toggleTilemapTool('tile-erase')}
 				>
@@ -218,6 +251,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Pick tile (eyedropper)"
+					disabled={!hasLayer()}
 					selected={debugStore.tool === 'tile-eyedropper'}
 					onClick={() => toggleTilemapTool('tile-eyedropper')}
 				>
@@ -228,6 +262,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Flood fill tiles"
+					disabled={!hasLayer() || !hasTile()}
 					selected={debugStore.tool === 'tile-fill'}
 					onClick={() => toggleTilemapTool('tile-fill')}
 				>
@@ -238,6 +273,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Flip tile horizontally"
+					disabled={!hasLayer() || !hasTile()}
 					selected={levelStore.tileBrush.flipH}
 					onClick={() => toggleTileBrushFlip('flipH')}
 				>
@@ -248,6 +284,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Flip tile vertically"
+					disabled={!hasLayer() || !hasTile()}
 					selected={levelStore.tileBrush.flipV}
 					onClick={() => toggleTileBrushFlip('flipV')}
 				>
@@ -258,6 +295,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Rotate tile 90°"
+					disabled={!hasLayer() || !hasTile()}
 					selected={levelStore.tileBrush.flipD}
 					onClick={rotateTileBrushCW}
 				>
@@ -267,7 +305,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 		default: {
 			const Icon = PLANNED_TOOL_ICONS[props.action];
 			return (
-				<ToolbarButton label={HARNESS_SLOT_LABELS[props.action]} disabled>
+				<ToolbarButton label={`${HARNESS_SLOT_LABELS[props.action]} (not yet available)`} disabled>
 					<Icon class="zylem-icon" />
 				</ToolbarButton>
 			);
@@ -276,6 +314,13 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 };
 
 const PLANNED_TOOL_ICONS = {
+	'parallax-x': MoveHorizontal,
+	'parallax-y': MoveVertical,
+	'navigation-2d': Route,
+	'place-camera': Camera,
+	'stamp-maker': Stamp,
+	'place-actor': UserPlus,
+	'material-editor': Palette,
 	decal: Image,
 	splat: SprayCan,
 	'place-hud': RectangleHorizontal,
@@ -286,7 +331,7 @@ const PLANNED_TOOL_ICONS = {
 
 /** Grid, transforms, the current mode's tools, then history. */
 export const OptionsToolbar: Component = () => {
-	const actions = () => resolvedModeContext(currentToolbarMode(), levelStore.document);
+	const actions = () => harnessModeProfile(currentToolbarMode()).context;
 	const color = () => toolbarModeFor(currentToolbarMode());
 	return (
 		<CommandStrip

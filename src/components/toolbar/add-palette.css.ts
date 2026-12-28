@@ -98,7 +98,7 @@ export const addPaletteCSS = `
 	justify-content: center;
 }
 
-.zylem-chrome-inline--column .zylem-toolbar .zylem-separator {
+.zylem-chrome-inline--column .zylem-toolbar :is(.zylem-separator, .zylem-mode-divider) {
 	grid-column: 1 / -1;
 }
 
@@ -119,6 +119,39 @@ export const addPaletteCSS = `
 }
 .zylem-options-toolbar > * {
 	flex-shrink: 0;
+}
+.zylem-mode-divider {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	color: var(--zylem-color-text);
+	font-family: system-ui, sans-serif;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 14px;
+	letter-spacing: 0.05em;
+}
+.zylem-mode-divider hr, .zylem-mode-divider::after {
+	content: '';
+	flex: 1;
+	margin: 0;
+	border: 0;
+	height: 1px;
+	background: currentColor;
+	opacity: 0.45;
+}
+/* The narrow side panel leaves an 80px strip for the draggable tools. */
+@media (max-width: 480px) {
+	.zylem-chrome-inline--column {
+		padding-inline: 3px;
+		scrollbar-width: thin;
+	}
+	.zylem-chrome-inline--column .zylem-common-toolbar {
+		grid-template-columns: 34px;
+		gap: 5px;
+		padding-inline: 5px;
+	}
 }
 .zylem-chrome-inline .floating-panel-controls:empty {
 	display: none;
@@ -284,7 +317,7 @@ export const addPaletteCSS = `
 	margin-bottom: 10px;
 }
 
-/* Map Navigation: one column of @zylem/ui blocks with even spacing. */
+/* Navigation uses a single column of @zylem/ui blocks with even spacing. */
 .zylem-navigation {
 	display: flex;
 	flex-direction: column;
@@ -370,6 +403,9 @@ export const addPaletteCSS = `
 	justify-content: space-between;
 	align-items: center;
 	gap: 8px;
+	font-family: var(--zylem-font-family, sans-serif);
+	font-size: 14px;
+	font-weight: 600;
 }
 
 .zylem-level-sector {
@@ -456,6 +492,18 @@ export const addPaletteCSS = `
 	font-family: var(--zylem-font-family-mono);
 }
 
+.zylem-tilemap-panel > .zylem-level-layer {
+	margin-bottom: 0;
+}
+
+.panel-content > .zylem-tilemap-panel {
+	padding: 0;
+}
+
+.zylem-tilemap-panel .zylem-property-value.zylem-mono {
+	white-space: normal;
+}
+
 .zylem-tilemap-grid {
 	display: grid;
 	gap: 3px;
@@ -525,10 +573,8 @@ export const addPaletteCSS = `
 	background: #f59e0b;
 }
 
-.zylem-tilemap-brush-bar {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+.zylem-tilemap-brush-bar .zylem-tool-group-label {
+	display: none;
 }
 
 .zylem-tilemap-brush-preview {
@@ -548,7 +594,8 @@ export const addPaletteCSS = `
 }
 
 .zylem-tilemap-layer-controls {
-	display: flex;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) repeat(3, auto);
 	align-items: center;
 	gap: 4px;
 	padding: 0 4px 4px;
@@ -571,7 +618,7 @@ export const addPaletteCSS = `
 
 .zylem-tilemap-vertex-row {
 	display: grid;
-	grid-template-columns: 24px 1fr 1fr auto;
+	grid-template-columns: 24px repeat(2, minmax(0, 1fr)) auto;
 	gap: 4px;
 	align-items: center;
 	font-size: 11px;

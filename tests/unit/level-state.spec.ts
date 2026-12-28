@@ -95,8 +95,10 @@ describe('the level supplied by a running stage', () => {
 		expect(syncs).toHaveLength(0);
 		setLevelEditorActive(true);
 		expect(lastSync().document).toEqual(harbor.document);
+		expect(lastSync().documentChange).toBe('load');
 		levelState.selectedIds = ['a'];
 		patchLevelEntity('e', { name: 'cliff-entry' });
+		expect(lastSync().documentChange).toBe('edit');
 		receiveLevelSource(harbor);
 		expect(levelState.selectedIds).toEqual(['a']);
 		expect(levelState.document.entities[0]?.name).toBe('cliff-entry');
@@ -124,6 +126,7 @@ describe('applyLevelSelect: objects', () => {
 		expect(levelState.selectedIds).toEqual(['d']);
 		expect(levelState.activeLayer).toBe('doodad');
 		expect(lastSync()?.selectedIds).toEqual(['d']);
+		expect(lastSync()?.documentChange).toBe('none');
 		expect(levelState.undoDepth).toBe(0);
 	});
 

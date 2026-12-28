@@ -1,5 +1,5 @@
 import type { BrushShape } from '@zylem/bridge';
-import { ToolbarButton, ToolbarDropdownMenu } from '@zylem/ui/components';
+import { MenuButton, ToolbarButton, ToolbarDropdownMenu } from '@zylem/ui/components';
 import ArrowDownToLine from 'lucide-solid/icons/arrow-down-to-line';
 import ArrowUpFromLine from 'lucide-solid/icons/arrow-up-from-line';
 import Box from 'lucide-solid/icons/box';
@@ -17,10 +17,9 @@ import Square from 'lucide-solid/icons/square';
 import SquareDashed from 'lucide-solid/icons/square-dashed';
 import Torus from 'lucide-solid/icons/torus';
 import UnfoldHorizontal from 'lucide-solid/icons/unfold-horizontal';
-import { type Component, createSignal, type JSX } from 'solid-js';
+import { type Component, type JSX, Show } from 'solid-js';
 import { debugStore } from '..';
-import { debugState } from '../entities/entities-state';
-import { levelState, levelStore, subdivideLevelSelection } from '../level/level-state';
+import { levelStore, subdivideLevelSelection } from '../level/level-state';
 import {
 	canClip,
 	canShear,
@@ -35,7 +34,6 @@ import {
 	armTriggerTool,
 	duplicateSelection,
 	type ElementMode,
-	returnToSelect,
 	toggleBrushTool,
 	toggleClipTool,
 	toggleElementMode,
@@ -54,14 +52,6 @@ const MESH_SHAPES: ReadonlyArray<{
 	{ id: 'cylinder', label: 'Add cylinder brush', icon: Cylinder },
 	{ id: 'arch', label: 'Add arch brush', icon: Torus },
 ];
-
-const TRIGGER_SHAPES = [
-	{ id: 'box', label: 'Add box trigger', icon: SquareDashed },
-	{ id: 'sphere', label: 'Sphere trigger', icon: Circle },
-	{ id: 'cylinder', label: 'Cylinder trigger', icon: Cylinder },
-] as const;
-
-const [triggerShape, setTriggerShape] = createSignal<(typeof TRIGGER_SHAPES)[number]['id']>('box');
 
 /**
  * Mesh brush. Picking a shape arms the brush with it; the face arms the
@@ -202,24 +192,39 @@ export const AddSpawnButton: Component = () => (
 	</ToolbarButton>
 );
 
-/**
- * Trigger point. Box places the current cube volume. Sphere and Cylinder are
- * listed and remembered, and they do not arm a tool. The face is lit only
- * while a trigger is armed.
- */
-export const TriggerMenu: Component = () => (
-	<ToolbarDropdownMenu
-		items={TRIGGER_SHAPES}
-		value={triggerShape()}
+const BoxTrigger: Component<{ close?: () => void }> = (props) => (
+	<ToolbarButton
+		label="Add box trigger"
 		selected={isTriggerArmed(debugStore.tool, levelStore.placement)}
-		onChange={(id) => {
-			const shape = id as (typeof TRIGGER_SHAPES)[number]['id'];
-			setTriggerShape(shape);
-			if (shape === 'box') {
-				armTriggerTool();
-				return;
-			}
-			if (isTriggerArmed(debugState.tool, levelState.placement)) returnToSelect();
+		onClick={() => {
+			armTriggerTool();
+			props.close?.();
 		}}
-	/>
+	>
+		<SquareDashed class="zylem-icon" />
+	</ToolbarButton>
+);
+
+/** A tilemap always uses a rectangular zone. Only box volumes are available in 3D. */
+export const TriggerMenu: Component = () => (
+	<Show when={!levelStore.document.tilemap} fallback={<BoxTrigger />}>
+		<MenuButton
+			label="Add box trigger"
+			selected={isTriggerArmed(debugStore.tool, levelStore.placement)}
+			onAction={armTriggerTool}
+			menu={(close) => (
+				<div class="zylem-menu-button__stack">
+					<BoxTrigger close={close} />
+					<ToolbarButton label="Sphere trigger (not yet available)" disabled>
+						<Circle class="zylem-icon" />
+					</ToolbarButton>
+					<ToolbarButton label="Cylinder trigger (not yet available)" disabled>
+						<Cylinder class="zylem-icon" />
+					</ToolbarButton>
+				</div>
+			)}
+		>
+			<SquareDashed class="zylem-icon" />
+		</MenuButton>
+	</Show>
 );

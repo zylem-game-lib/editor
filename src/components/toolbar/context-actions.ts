@@ -7,6 +7,11 @@ export type SharedOption = (typeof GRID | typeof TRANSFORMS | typeof HISTORY)[nu
 
 export type ModeTool =
 	| 'play'
+	| 'navmesh'
+	| 'test-path'
+	| 'directional-vector'
+	| 'obstacle-brush'
+	| 'uv-brush'
 	| 'draw-brush'
 	| 'terrain-plane'
 	| 'terrain-tag'
@@ -39,5 +44,12 @@ export function optionsToolbarActions<T extends string>(tools: readonly T[]): (S
 }
 
 export function startsOptionsGroup(action: string, previous: string | undefined): boolean {
-	return action === TRANSFORMS[0] || previous === 'scale' || action === HISTORY[0];
+	return (
+		action === TRANSFORMS[0] ||
+		previous === 'scale' ||
+		action === HISTORY[0] ||
+		action === 'add-spawn' ||
+		action === 'navmesh' ||
+		action === 'parallax-x'
+	);
 }

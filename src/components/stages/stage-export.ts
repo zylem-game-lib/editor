@@ -1,11 +1,8 @@
 /**
  * Stage export.
  *
- * Edits are runtime-only: moving a crate in the editor does not rewrite the
- * source that created it. Export is the bridge between the two — it dumps the
- * current stage as JSON so the values can be pasted back into the code that
- * authored the scene. Source write-back is a later problem; this makes the work
- * recoverable in the meantime.
+ * Capture the current stage and its metadata for JSON export or the host's
+ * save handler. The host decides how to persist the edits.
  *
  * Built from the editor's own bridge state rather than `@zylem/game-lib/schema`,
  * because the editor has no game-lib dependency at runtime and the entity
@@ -13,6 +10,8 @@
  * transform this feature exists to preserve.
  */
 
+import type { StageMetadata } from '@zylem/bridge';
+import { snapshot } from 'valtio/vanilla';
 import type { Vector3Like } from '../../types';
 import { stageState } from './stage-state';
 
@@ -34,6 +33,7 @@ export interface StageExport {
 		id: string;
 		uuid?: string;
 		name?: string;
+		metadata?: StageMetadata;
 		backgroundColor: string;
 		backgroundImage: string | null;
 		gravity: Vector3Like;
@@ -66,6 +66,7 @@ export function buildStageExport(): StageExport {
 					id: config.id,
 					uuid: config.uuid,
 					name: config.name,
+					metadata: config.metadata && snapshot(config.metadata),
 					backgroundColor: config.backgroundColor,
 					backgroundImage: config.backgroundImage,
 					gravity: { ...config.gravity },

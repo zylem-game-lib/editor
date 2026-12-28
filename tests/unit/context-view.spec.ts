@@ -5,7 +5,7 @@ import {
 } from '../../src/components/editor-panel/context-view';
 
 const baseContext = (overrides: Partial<SidePanelContext> = {}): SidePanelContext => ({
-	mode: 'stage-editor',
+	mode: 'entity-editor',
 	tool: 'none',
 	navigationTool: 'none',
 	placement: null,
@@ -14,124 +14,131 @@ const baseContext = (overrides: Partial<SidePanelContext> = {}): SidePanelContex
 });
 
 describe('resolveSidePanelView', () => {
-	it('returns each mode default view when no overriding tool is active', () => {
-		expect(resolveSidePanelView(baseContext({ mode: 'game-preview' }))).toEqual({
-			id: 'game',
-			title: 'Game',
+	it.each([
+		['entity-editor', 'Entity Inspector'],
+		['hud-view', 'HUD'],
+		['level-2d', '2D Level Editor'],
+		['tile-editor', '2D Tile Editor'],
+		['world-mesh', 'World Mesh Editor'],
+		['material-decorator', 'Material Decorator'],
+		['game-preview', 'Game Preview'],
+	] as const)('shows the %s panel when idle', (mode, title) => {
+		expect(resolveSidePanelView(baseContext({ mode }))).toEqual({
+			id: mode,
+			title,
 			isToolOverride: false,
-			modeLabel: 'Game Preview',
-		});
-		expect(resolveSidePanelView(baseContext({ mode: 'stage-editor' }))).toEqual({
-			id: 'stage',
-			title: 'Stage',
-			isToolOverride: false,
-			modeLabel: 'Stage Editor',
-		});
-		expect(resolveSidePanelView(baseContext({ mode: 'level-builder-mesh' }))).toEqual({
-			id: 'level-mesh',
-			title: 'Level Mesh',
-			isToolOverride: false,
-			modeLabel: 'Level Mesh',
-		});
-		expect(resolveSidePanelView(baseContext({ mode: 'level-builder-navigation' }))).toEqual({
-			id: 'navigation',
-			title: 'Map Navigation',
-			isToolOverride: false,
-			modeLabel: 'Map Navigation',
-		});
-		expect(resolveSidePanelView(baseContext({ mode: 'level-builder-decoration' }))).toEqual({
-			id: 'decoration',
-			title: 'Decoration',
-			isToolOverride: false,
-			modeLabel: 'Decoration',
-		});
-		expect(resolveSidePanelView(baseContext({ mode: 'hud-view' }))).toEqual({
-			id: 'hud',
-			title: 'HUD Creator',
-			isToolOverride: false,
-			modeLabel: 'HUD Creator',
-		});
-		expect(resolveSidePanelView(baseContext({ mode: 'entity-editor' }))).toEqual({
-			id: 'entity-inspector',
-			title: 'Entity Inspector',
-			isToolOverride: false,
-			modeLabel: 'Entity Inspector',
+			modeLabel: title,
 		});
 	});
 
 	it('keeps the mode default view for select and delete tools', () => {
 		expect(
-			resolveSidePanelView(baseContext({ mode: 'stage-editor', tool: 'select' }))
-		).toMatchObject({ id: 'stage', isToolOverride: false });
-		expect(
-			resolveSidePanelView(baseContext({ mode: 'level-builder-mesh', tool: 'delete' }))
-		).toMatchObject({ id: 'level-mesh', isToolOverride: false });
+			resolveSidePanelView(baseContext({ mode: 'entity-editor', tool: 'select' }))
+		).toMatchObject({ id: 'entity-editor', isToolOverride: false });
+		expect(resolveSidePanelView(baseContext({ mode: 'world-mesh', tool: 'delete' }))).toMatchObject(
+			{ id: 'world-mesh', isToolOverride: false }
+		);
 	});
 
-	it('overrides any mode default with Transform when a gizmo tool is active', () => {
+	it('shows Transform for the Entity Inspector gizmos', () => {
 		for (const tool of ['translate', 'rotate', 'scale'] as const) {
-			expect(resolveSidePanelView(baseContext({ mode: 'stage-editor', tool }))).toMatchObject({
+			expect(resolveSidePanelView(baseContext({ mode: 'entity-editor', tool }))).toMatchObject({
 				id: 'transform',
 				title: 'Transform',
 				isToolOverride: true,
-				modeLabel: 'Stage Editor',
+				modeLabel: 'Entity Inspector',
 			});
 		}
 	});
 
-	it('overrides level-builder-mesh with Draw Brush, Terrain Brush, and Mesh Elements views', () => {
-		expect(
-			resolveSidePanelView(baseContext({ mode: 'level-builder-mesh', tool: 'brush' }))
-		).toMatchObject({ id: 'draw-brush', title: 'Draw Brush', isToolOverride: true });
+	it.each([
+		['world-mesh', 'translate'],
+		['material-decorator', 'scale'],
+		['level-2d', 'rotate'],
+		['tile-editor', 'translate'],
+		['level-2d', 'collision-box'],
+		['tile-editor', 'tile-paint'],
+	] as const)('keeps the %s panel available during %s', (mode, tool) => {
+		expect(resolveSidePanelView(baseContext({ mode, tool }))).toMatchObject({
+			id: mode,
+			isToolOverride: false,
+		});
+	});
+
+	it('shows draw, sculpt and mesh tools inside World Mesh Editor', () => {
+		expect(resolveSidePanelView(baseContext({ mode: 'world-mesh', tool: 'brush' }))).toMatchObject({
+			id: 'draw-brush',
+			title: 'Draw Brush',
+			isToolOverride: true,
+		});
 
 		for (const tool of ['terrain-plane', 'terrain-raise', 'terrain-lower'] as const) {
-			expect(resolveSidePanelView(baseContext({ mode: 'level-builder-mesh', tool }))).toMatchObject(
-				{ id: 'terrain-brush', title: 'Terrain Brush', isToolOverride: true }
-			);
+			expect(resolveSidePanelView(baseContext({ mode: 'world-mesh', tool }))).toMatchObject({
+				id: 'terrain-brush',
+				title: 'Terrain Brush',
+				isToolOverride: true,
+			});
 		}
 
+		expect(resolveSidePanelView(baseContext({ mode: 'world-mesh', tool: 'clip' }))).toMatchObject({
+			id: 'mesh-elements',
+			title: 'Clip Brush',
+			isToolOverride: true,
+		});
 		expect(
-			resolveSidePanelView(baseContext({ mode: 'level-builder-mesh', tool: 'clip' }))
-		).toMatchObject({ id: 'mesh-elements', title: 'Clip Brush', isToolOverride: true });
-		expect(
-			resolveSidePanelView(
-				baseContext({ mode: 'level-builder-mesh', tool: 'shear', elementMode: 'face' })
-			)
+			resolveSidePanelView(baseContext({ mode: 'world-mesh', tool: 'shear', elementMode: 'face' }))
 		).toMatchObject({ id: 'mesh-elements', title: 'Shear Face', isToolOverride: true });
 		expect(
 			resolveSidePanelView(
-				baseContext({ mode: 'level-builder-mesh', tool: 'select', elementMode: 'vertex' })
+				baseContext({ mode: 'world-mesh', tool: 'select', elementMode: 'vertex' })
 			)
 		).toMatchObject({ id: 'mesh-elements', title: 'Vertex Mode', isToolOverride: true });
 	});
 
-	it('overrides Map Navigation with Terrain Tags, Navigation Tool, and Level Placement views', () => {
-		expect(
-			resolveSidePanelView(baseContext({ mode: 'level-builder-navigation', tool: 'terrain-tag' }))
-		).toMatchObject({ id: 'terrain-tag', title: 'Terrain Tags', isToolOverride: true });
-
-		expect(
-			resolveSidePanelView(
-				baseContext({ mode: 'level-builder-navigation', navigationTool: 'obstacle' })
-			)
-		).toMatchObject({ id: 'navigation-tool', title: 'Obstacle Volume', isToolOverride: true });
-
-		expect(
-			resolveSidePanelView(
-				baseContext({ mode: 'level-builder-navigation', navigationTool: 'link' })
-			)
-		).toMatchObject({ id: 'navigation-tool', title: 'Traversal Link', isToolOverride: true });
-
-		expect(
-			resolveSidePanelView(
-				baseContext({ mode: 'level-builder-navigation', navigationTool: 'path' })
-			)
-		).toMatchObject({ id: 'navigation-tool', title: 'Test Path', isToolOverride: true });
-
+	it('does not expose tools from an earlier mode during a mode switch', () => {
+		expect(resolveSidePanelView(baseContext({ mode: 'tile-editor', tool: 'paint' })).id).toBe(
+			'tile-editor'
+		);
+		expect(resolveSidePanelView(baseContext({ mode: 'level-2d', navigationTool: 'link' })).id).toBe(
+			'level-2d'
+		);
+		expect(resolveSidePanelView(baseContext({ mode: 'hud-view', tool: 'brush' })).id).toBe(
+			'hud-view'
+		);
 		expect(
 			resolveSidePanelView(
 				baseContext({
-					mode: 'level-builder-navigation',
+					mode: 'material-decorator',
+					tool: 'add',
+					placement: { kind: 'spawn' },
+				})
+			).id
+		).toBe('material-decorator');
+	});
+
+	it('shows terrain tags and navigation tools inside World Mesh Editor', () => {
+		expect(
+			resolveSidePanelView(baseContext({ mode: 'world-mesh', tool: 'terrain-tag' }))
+		).toMatchObject({ id: 'terrain-tag', title: 'Terrain Tags', isToolOverride: true });
+
+		expect(
+			resolveSidePanelView(baseContext({ mode: 'world-mesh', navigationTool: 'obstacle' }))
+		).toMatchObject({ id: 'navigation-tool', title: 'Obstacle Volume', isToolOverride: true });
+
+		expect(
+			resolveSidePanelView(baseContext({ mode: 'world-mesh', navigationTool: 'link' }))
+		).toMatchObject({ id: 'navigation-tool', title: 'Traversal Link', isToolOverride: true });
+
+		expect(
+			resolveSidePanelView(baseContext({ mode: 'world-mesh', navigationTool: 'path' }))
+		).toMatchObject({ id: 'navigation-tool', title: 'Test Path', isToolOverride: true });
+	});
+
+	it.each(['world-mesh', 'tile-editor'] as const)('shows placement tools in %s', (mode) => {
+		expect(
+			resolveSidePanelView(
+				baseContext({
+					mode,
 					tool: 'add',
 					placement: { kind: 'spawn' },
 				})
@@ -141,7 +148,7 @@ describe('resolveSidePanelView', () => {
 		expect(
 			resolveSidePanelView(
 				baseContext({
-					mode: 'level-builder-navigation',
+					mode,
 					tool: 'add',
 					placement: { kind: 'trigger', size: { x: 2, y: 2, z: 2 } },
 				})
@@ -149,19 +156,19 @@ describe('resolveSidePanelView', () => {
 		).toMatchObject({ id: 'level-placement', title: 'Place Trigger', isToolOverride: true });
 	});
 
-	it('overrides Decoration with UV Brush when paint is armed and keeps default for doodad add', () => {
+	it('opens the UV Brush for paint and keeps the Material Decorator for doodads', () => {
 		expect(
-			resolveSidePanelView(baseContext({ mode: 'level-builder-decoration', tool: 'paint' }))
+			resolveSidePanelView(baseContext({ mode: 'material-decorator', tool: 'paint' }))
 		).toMatchObject({ id: 'uv-brush', title: 'UV Brush', isToolOverride: true });
 
 		expect(
 			resolveSidePanelView(
 				baseContext({
-					mode: 'level-builder-decoration',
+					mode: 'material-decorator',
 					tool: 'add',
 					placement: { kind: 'doodad', typeId: 'crate' },
 				})
 			)
-		).toMatchObject({ id: 'decoration', isToolOverride: false });
+		).toMatchObject({ id: 'material-decorator', isToolOverride: false });
 	});
 });

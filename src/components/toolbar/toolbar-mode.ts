@@ -5,10 +5,10 @@ import type { HarnessModeId } from '../../dev/harness-modes';
  */
 const TOOLBAR_MODE = {
 	'game-preview': 'black',
-	'stage-editor': 'primary',
-	'level-builder-mesh': 'white',
-	'level-builder-navigation': 'brown',
-	'level-builder-decoration': 'gold',
+	'level-2d': 'primary',
+	'tile-editor': 'brown',
+	'world-mesh': 'white',
+	'material-decorator': 'gold',
 	'hud-view': 'red',
 	'entity-editor': 'purple',
 } as const satisfies Record<HarnessModeId, string>;

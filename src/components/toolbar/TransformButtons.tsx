@@ -3,6 +3,7 @@ import Move3d from 'lucide-solid/icons/move-3d';
 import Rotate3d from 'lucide-solid/icons/rotate-3d';
 import Scale3d from 'lucide-solid/icons/scale-3d';
 import { type Component, createMemo, type JSX } from 'solid-js';
+import { currentToolbarMode } from '../../dev/harness-modes';
 import { debugStore } from '..';
 import { useEditor } from '../EditorContext';
 import { levelStore } from '../level/level-state';
@@ -26,6 +27,7 @@ interface TransformToolButtonProps {
  */
 const TransformToolButton: Component<TransformToolButtonProps> = (props) => {
 	const { stage } = useEditor();
+	const hud = () => currentToolbarMode() === 'hud-view';
 
 	// The reactive twin of `transformTarget()`, reading the Solid mirrors so the
 	// disabled state follows the selection and the entity list.
@@ -42,9 +44,13 @@ const TransformToolButton: Component<TransformToolButtonProps> = (props) => {
 
 	return (
 		<ToolbarButton
-			label={withShortcut(props.label, props.tool)}
+			label={
+				hud()
+					? `${props.label} (unavailable for HUD elements)`
+					: withShortcut(props.label, props.tool)
+			}
 			selected={debugStore.tool === props.tool}
-			disabled={!target() && !levelSelection()}
+			disabled={hud() || (!target() && !levelSelection())}
 			onClick={() => toggleTransformTool(props.tool)}
 		>
 			{props.children}

@@ -5,7 +5,6 @@ import {
 	NumberField,
 	PropertyList,
 	Select,
-	Separator,
 	SidebarItem,
 	TextField,
 } from '@zylem/ui/components';
@@ -51,21 +50,9 @@ function entitySummary(entity: EntityPlacement): string {
 	return entity.catalog?.typeId ?? entity.typeId;
 }
 
-/**
- * 2D Map Navigation panel: passability overlay summary plus trigger zones,
- * spawns, and placed catalog actors.
- */
-export const TilemapNavigationSection: Component = () => {
+/** Passability in the 2D Level Editor is determined by tile and custom collision. */
+export const TilemapPassabilitySection: Component = () => {
 	const tilemap = () => levelStore.document.tilemap;
-	const entities = () => levelStore.document.entities;
-	const selectedIds = createMemo(() => new Set(levelStore.selectedIds));
-
-	const selectedEntity = createMemo(() => {
-		const [only, ...rest] = levelStore.selectedIds;
-		if (!only || rest.length > 0) return null;
-		return entities().find((entity) => entity.id === only) ?? null;
-	});
-
 	const atlasCollisionCounts = createMemo(() => {
 		const map = tilemap();
 		let solid = 0;
@@ -79,15 +66,67 @@ export const TilemapNavigationSection: Component = () => {
 		return { solid, oneWay };
 	});
 
-	const mapDimensions = () => {
+	const mapDimensions = createMemo(() => {
 		const map = tilemap();
 		const layer = map?.layers[0];
-		if (!map || !layer) return '—';
+		if (!map || !layer) return null;
 		const worldW = ((layer.width * map.tileWidth) / map.pixelsPerUnit).toFixed(1);
 		const worldH = ((layer.height * map.tileHeight) / map.pixelsPerUnit).toFixed(1);
-		return `${layer.width}×${layer.height} tiles (${worldW}×${worldH}u)`;
-	};
+		return { tiles: `${layer.width} × ${layer.height}`, world: `${worldW} × ${worldH} u` };
+	});
 
+	return (
+		<section class="zylem-level-layer">
+			<header class="zylem-level-layer__head">
+				<span class="zylem-level-layer__name">Passability</span>
+			</header>
+			<PropertyList labelWidth="64px">
+				<PropertyRow label="Overlay">
+					<Checkbox
+						label="Show collision"
+						checked={levelStore.showTileCollision}
+						onChange={setShowTileCollision}
+					/>
+				</PropertyRow>
+				<PropertyRow label="Tiles" valueClass="zylem-mono">
+					{mapDimensions()?.tiles ?? '—'}
+				</PropertyRow>
+				<PropertyRow label="World" valueClass="zylem-mono">
+					{mapDimensions()?.world ?? '—'}
+				</PropertyRow>
+				<PropertyRow label="Atlas">
+					<span style={{ display: 'flex', 'flex-wrap': 'wrap', gap: '4px' }}>
+						<Badge tone="info">{atlasCollisionCounts().solid} solid</Badge>
+						<Badge tone="warning">{atlasCollisionCounts().oneWay} 1-way</Badge>
+					</span>
+				</PropertyRow>
+			</PropertyList>
+		</section>
+	);
+};
+
+/** The selected placement stays visible even when the object list is collapsed. */
+export const TilemapSelectedEntity: Component = () => {
+	const selectedEntity = createMemo(() => {
+		const [only, ...rest] = levelStore.selectedIds;
+		if (!only || rest.length > 0) return null;
+		return levelStore.document.entities.find((entity) => entity.id === only) ?? null;
+	});
+
+	return (
+		<Show when={selectedEntity()}>
+			{(entity) => (
+				<div class="panel-content zylem-tilemap-panel">
+					<TilemapEntityInspector entity={entity()} />
+				</div>
+			)}
+		</Show>
+	);
+};
+
+export const TilemapObjectsSection: Component = () => {
+	const entities = () => levelStore.document.entities;
+	const selectedIds = createMemo(() => new Set(levelStore.selectedIds));
 	const grouped = createMemo(() => ({
 		zones: entities().filter((entity) => entityCategory(entity) === 'zone'),
 		spawns: entities().filter((entity) => entityCategory(entity) === 'spawn'),
@@ -95,48 +134,10 @@ export const TilemapNavigationSection: Component = () => {
 	}));
 
 	return (
-		<div class="panel-content">
-			<section class="zylem-level-layer">
-				<header class="zylem-level-layer__head">
-					<span class="zylem-level-layer__name">2D Passability</span>
-				</header>
-				<PropertyList>
-					<PropertyRow label="Overlay">
-						<Checkbox
-							label="Show solid & one-way hulls"
-							checked={levelStore.showTileCollision}
-							onChange={setShowTileCollision}
-						/>
-					</PropertyRow>
-					<PropertyRow label="Course bounds">
-						<span class="zylem-mono">{mapDimensions()}</span>
-					</PropertyRow>
-					<PropertyRow label="Atlas rules">
-						<span>
-							<Badge tone="info">{atlasCollisionCounts().solid} solid</Badge>{' '}
-							<Badge tone="warning">{atlasCollisionCounts().oneWay} 1-way</Badge>
-						</span>
-					</PropertyRow>
-					<PropertyRow label="Custom bounds">
-						<Badge tone="success">{tilemap()?.collision.length ?? 0}</Badge>
-					</PropertyRow>
-				</PropertyList>
-			</section>
-
-			<Separator />
-
+		<div class="panel-content zylem-tilemap-panel">
 			<EntityGroupList title="Trigger Zones" entities={grouped().zones} selected={selectedIds()} />
 			<EntityGroupList title="Spawns" entities={grouped().spawns} selected={selectedIds()} />
 			<EntityGroupList title="Stage Actors" entities={grouped().actors} selected={selectedIds()} />
-
-			<Show when={selectedEntity()}>
-				{(entity) => (
-					<>
-						<Separator />
-						<TilemapEntityInspector entity={entity()} />
-					</>
-				)}
-			</Show>
 		</div>
 	);
 };
@@ -195,7 +196,7 @@ const TilemapEntityInspector: Component<{ entity: EntityPlacement }> = (props) =
 				<span class="zylem-level-layer__name">Selected Entity</span>
 				<Badge tone="info">{props.entity.typeId}</Badge>
 			</header>
-			<PropertyList>
+			<PropertyList labelWidth="80px">
 				<PropertyRow label="Name">
 					<TextField
 						aria-label="Entity name"
@@ -207,16 +208,15 @@ const TilemapEntityInspector: Component<{ entity: EntityPlacement }> = (props) =
 						onBlur={() => commitLevelEdit(before(), 'Rename entity')}
 					/>
 				</PropertyRow>
-				<PropertyRow label="Position">
-					<span class="zylem-mono">
-						({pos().x.toFixed(2)}, {pos().y.toFixed(2)})
-					</span>
+				<PropertyRow label="Position" valueClass="zylem-mono">
+					({pos().x.toFixed(2)}, {pos().y.toFixed(2)})
 				</PropertyRow>
 
 				<Show when={props.entity.typeId === 'zone'}>
 					<PropertyRow label="Action">
 						<Select
 							aria-label="Zone action"
+							placeholder="None"
 							value={String(props.entity.props.action ?? '')}
 							options={ZONE_ACTION_OPTIONS}
 							onChange={(value) => commitPatch({ action: value ?? '' }, 'Edit zone action')}

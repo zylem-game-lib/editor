@@ -3,6 +3,8 @@
  * These mirror types from game-lib to avoid direct dependencies.
  */
 
+import type { StageMetadata } from '@zylem/bridge';
+
 export interface Vector3Like {
 	x: number;
 	y: number;
@@ -30,6 +32,7 @@ export interface StageConfigState {
 	id: string;
 	uuid?: string;
 	name?: string;
+	metadata?: StageMetadata;
 	backgroundColor: string;
 	backgroundImage: string | null;
 	gravity: Vector3Like;

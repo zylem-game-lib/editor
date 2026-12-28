@@ -164,6 +164,8 @@ export function toggleTransformTool(tool: TransformTool): boolean {
  * @returns `false` when the catalog has no such type.
  */
 export function armAddType(typeId: string): boolean {
+	// Level catalog placement creates 3D doodads. Tilemap actors require their own tool.
+	if (levelState.active && isTilemapLevel(levelState.document)) return false;
 	const descriptor = getEntityDescriptor(typeId);
 	if (!descriptor) return false;
 
@@ -392,8 +394,8 @@ export function selectElementMode(mode: LevelElementMode): void {
 	levelState.activeLayer = 'solid';
 	setLevelElementMode(mode);
 	const tool = debugState.tool;
-	if (tool === 'shear' && mode !== 'face') activateTool(mode === 'object' ? 'none' : 'select');
-	else if (tool === 'none' && mode !== 'object') activateTool('select');
+	if (tool === 'none' || levelState.placement || (tool === 'shear' && mode !== 'face'))
+		activateTool(mode === 'object' ? 'none' : 'select');
 }
 
 /** A mode button: enter its mode, or go back to whole objects when it is already on. */
@@ -435,6 +437,7 @@ export function resetLevelTools(): void {
 /** Arm a spawn marker on the entity layer. The click is recorded in the document. */
 export function armSpawnTool(): void {
 	levelState.activeLayer = 'entity';
+	setLevelElementMode('object');
 	setArmedType(null);
 	sendAddType(null);
 	resetNavigationTool();
@@ -446,6 +449,7 @@ export function armSpawnTool(): void {
 /** Arm a trigger volume on the entity layer. */
 export function armTriggerTool(): void {
 	levelState.activeLayer = 'entity';
+	setLevelElementMode('object');
 	setArmedType(null);
 	sendAddType(null);
 	resetNavigationTool();

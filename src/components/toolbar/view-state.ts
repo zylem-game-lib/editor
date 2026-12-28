@@ -54,7 +54,7 @@ const TOGGLE_IDS: Record<ViewPreset, CameraToggleId> = {
 	game: 'game',
 	perspective: 'perspective',
 	free: 'free',
-	front: 'perspective',
+	front: 'front',
 	left: 'left',
 	side: 'right',
 	top: 'top',
@@ -67,6 +67,7 @@ const TOGGLE_IDS: Record<ViewPreset, CameraToggleId> = {
 
 const PRESETS: Record<CameraToggleId, ViewPreset> = {
 	game: 'game',
+	front: 'front',
 	perspective: 'perspective',
 	free: 'free',
 	left: 'left',

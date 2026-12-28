@@ -20,7 +20,7 @@ import {
 	SidebarItem,
 } from '@zylem/ui/components';
 import { type Component, createMemo, createSignal, For, type JSX, Show } from 'solid-js';
-import { LEVEL_MODE_BY_LAYER, selectAuthoringMode } from '../../dev/harness-modes';
+import { selectLevelLayer } from '../../dev/harness-modes';
 import { PropertyRow } from '../common/PropertyRow';
 import { debugStore } from '../editor-store';
 import { type SectorGroup, solidsBySector } from './level-sectors';
@@ -43,6 +43,7 @@ import {
 	toggleLevelSectorHidden,
 } from './level-state';
 import { TerrainBrushRadius } from './TerrainBrushRadius';
+import { TilemapSelectedEntity } from './TilemapNavigationSection';
 
 const LAYERS: Array<{ id: LevelLayerId; label: string }> = [
 	{ id: 'solid', label: 'Solids' },
@@ -318,12 +319,17 @@ export const LevelPlacementView: Component = () => {
 					? 'Click on the level to place a trigger zone. Press Escape to finish.'
 					: 'Click on the level to place a spawn marker. Press Escape to finish.'}
 			</Callout>
-			<Show when={entityId()}>{(id) => <EntityFields id={id()} />}</Show>
+			<Show
+				when={levelStore.document.tilemap}
+				fallback={<Show when={entityId()}>{(id) => <EntityFields id={id()} />}</Show>}
+			>
+				<TilemapSelectedEntity />
+			</Show>
 		</div>
 	);
 };
 
-/** Doodad placements list for the Decoration mode view. */
+/** Doodad placements in the Material Decorator. */
 export const DoodadsListView: Component = () => {
 	const rows = () => placementRows(levelStore.document, 'doodad');
 	const selected = createMemo(() => new Set(levelStore.selectedIds));
@@ -426,7 +432,7 @@ const LayerSection: Component<{ layer: (typeof LAYERS)[number]; children: JSX.El
 					size="sm"
 					variant="ghost"
 					on={levelStore.activeLayer === props.layer.id}
-					onClick={() => selectAuthoringMode(LEVEL_MODE_BY_LAYER[props.layer.id])}
+					onClick={() => selectLevelLayer(props.layer.id)}
 				>
 					{props.layer.label}
 				</Button>

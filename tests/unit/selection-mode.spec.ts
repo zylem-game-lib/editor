@@ -100,7 +100,7 @@ beforeEach(() => {
 		entity('lives', true),
 	]);
 	loadLevelDocument(level());
-	applyHarnessMode('stage-editor');
+	applyHarnessMode('entity-editor');
 
 	syncs = [];
 	entitySelects = [];
@@ -135,18 +135,18 @@ describe('the mode a selection calls for', () => {
 	});
 
 	it.each<[string, HarnessModeId]>([
-		['wall', 'level-builder-mesh'],
-		['crate', 'level-builder-decoration'],
-		['spawn', 'level-builder-navigation'],
+		['wall', 'world-mesh'],
+		['crate', 'material-decorator'],
+		['spawn', 'world-mesh'],
 	])('is the mode that owns the layer of %s', (id, mode) => {
 		levelState.selectedIds = [id];
 		expect(modeForLevelSelection()).toBe(mode);
 	});
 
-	it('is Level Mesh for vertices, edges, and faces', () => {
+	it('is World Mesh for vertices, edges, and faces', () => {
 		levelState.selectedIds = ['wall'];
 		levelState.selectedElements = [{ brushId: 'wall', kind: 'face', planes: [2] }];
-		expect(modeForLevelSelection()).toBe('level-builder-mesh');
+		expect(modeForLevelSelection()).toBe('world-mesh');
 	});
 
 	it('is nothing with nothing selected', () => {
@@ -156,6 +156,7 @@ describe('the mode a selection calls for', () => {
 
 describe('a pick of entities in the scene', () => {
 	it('shows Entity Inspector', () => {
+		applyHarnessMode('hud-view');
 		applyEntitySelection(picked('player'));
 		expect(harnessModeState.id).toBe('entity-editor');
 		expect(debugState.selectedEntityIds).toEqual(['player']);
@@ -198,43 +199,44 @@ describe('a pick of entities in the scene', () => {
 	});
 
 	it('leaves the mode alone for hover and for a selection the editor made', () => {
+		applyHarnessMode('hud-view');
 		// A row in the entity list selects here first; the game then echoes it.
 		setSelectedEntityId('player');
 		applyEntitySelection(picked('player'));
 		applyEntitySelection({ ...picked('player'), hoveredUuid: 'enemy' });
-		expect(harnessModeState.id).toBe('stage-editor');
+		expect(harnessModeState.id).toBe('hud-view');
 	});
 });
 
 describe('a pick in the level preview', () => {
-	it('shows Level Mesh for a solid, with the level tools on and the pick kept', () => {
+	it('shows World Mesh for a solid, with the level tools on and the pick kept', () => {
 		setDebugTool('select');
 		applyLevelSelect({ id: 'wall' });
 
-		expect(harnessModeState.id).toBe('level-builder-mesh');
+		expect(harnessModeState.id).toBe('world-mesh');
 		expect(levelState.active).toBe(true);
 		expect(levelState.selectedIds).toEqual(['wall']);
 		expect(getDebugTool()).toBe('select');
 		expect(syncs.at(-1)).toMatchObject({ tools: true, selectedIds: ['wall'] });
 	});
 
-	it('shows Decorations for a doodad and Map Navigation for a marker', () => {
+	it('shows Material Decorator for a doodad and World Mesh for a marker', () => {
 		applyLevelSelect({ id: 'crate' });
-		expect(harnessModeState.id).toBe('level-builder-decoration');
+		expect(harnessModeState.id).toBe('material-decorator');
 		expect(levelState.activeLayer).toBe('doodad');
 
 		applyLevelSelect({ id: 'spawn' });
-		expect(harnessModeState.id).toBe('level-builder-navigation');
+		expect(harnessModeState.id).toBe('world-mesh');
 		expect(levelState.activeLayer).toBe('entity');
 		expect(levelState.selectedIds).toEqual(['spawn']);
 	});
 
-	it('stays in Level Mesh for a face', () => {
-		applyHarnessMode('level-builder-mesh');
+	it('stays in World Mesh for a face', () => {
+		applyHarnessMode('world-mesh');
 		setLevelElementMode('face');
 		applyLevelSelect({ id: 'wall', elements: [{ brushId: 'wall', kind: 'face', planes: [2] }] });
 
-		expect(harnessModeState.id).toBe('level-builder-mesh');
+		expect(harnessModeState.id).toBe('world-mesh');
 		expect(levelState.elementMode).toBe('face');
 		expect(levelState.selectedElements).toHaveLength(1);
 	});
@@ -247,18 +249,18 @@ describe('a pick in the level preview', () => {
 		expect(debugState.selectedEntityIds).toEqual([]);
 		expect(debugState.selectedEntityId).toBeNull();
 		expect(entitySelects).toEqual([null]);
-		expect(harnessModeState.id).toBe('level-builder-mesh');
+		expect(harnessModeState.id).toBe('world-mesh');
 
 		// The game echoes the cleared selection; that is not a pick.
 		applyEntitySelection(picked());
-		expect(harnessModeState.id).toBe('level-builder-mesh');
+		expect(harnessModeState.id).toBe('world-mesh');
 	});
 
 	it('leaves the mode alone for a click on empty space', () => {
 		applyLevelSelect({ id: 'wall' });
 		applyLevelSelect({ id: null });
 		expect(levelState.selectedIds).toEqual([]);
-		expect(harnessModeState.id).toBe('level-builder-mesh');
+		expect(harnessModeState.id).toBe('world-mesh');
 
 		applyHarnessMode('entity-editor');
 		applyLevelSelect({ id: null });
@@ -288,18 +290,19 @@ describe('where picks are not followed', () => {
 
 describe('the mode a pick chose', () => {
 	it('is announced once per change', () => {
+		applyHarnessMode('hud-view');
 		const seen: HarnessModeId[] = [];
 		const stop = onHarnessModeChange((id) => seen.push(id));
 
 		applyEntitySelection(picked('player'));
 		applyEntitySelection(picked('enemy'));
 		applyLevelSelect({ id: 'wall' });
-		applyHarnessMode('level-builder-mesh');
-		applyHarnessMode('stage-editor');
+		applyHarnessMode('world-mesh');
+		applyHarnessMode('entity-editor');
 		stop();
 		applyHarnessMode('hud-view');
 
-		expect(seen).toEqual(['entity-editor', 'level-builder-mesh', 'stage-editor']);
+		expect(seen).toEqual(['entity-editor', 'world-mesh', 'entity-editor']);
 	});
 });
 
@@ -325,7 +328,7 @@ describe('Select after a pick', () => {
 	it('hands off to Move for a solid, now that the level tools hold it', async () => {
 		applyLevelSelect({ id: 'wall' });
 		await settle();
-		expect(harnessModeState.id).toBe('level-builder-mesh');
+		expect(harnessModeState.id).toBe('world-mesh');
 		expect(getDebugTool()).toBe('translate');
 	});
 
