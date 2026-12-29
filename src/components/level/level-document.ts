@@ -63,7 +63,7 @@ export function createLevelDocument(): LevelDocument {
 }
 
 /**
- * A copy that shares nothing with `document` but its texture images. Those are
+ * A copy that shares nothing with `document` but its texture and background images. Those are
  * strings, which cannot be edited in place, and can run to megabytes each:
  * every sync and every undo step copies the document. Keys keep their order,
  * so the copy reads the same as JSON.
@@ -73,8 +73,8 @@ export function cloneLevelDocument(document: LevelDocument): LevelDocument {
 	for (const [key, value] of Object.entries(document)) {
 		if (value === undefined) continue;
 		copy[key] =
-			key === 'textures'
-				? (value as LevelTexture[]).map((texture) => ({ ...texture }))
+			key === 'textures' || key === 'parallaxLayers'
+				? value.map((entry: object) => ({ ...entry }))
 				: JSON.parse(JSON.stringify(value));
 	}
 	return copy as unknown as LevelDocument;
@@ -281,6 +281,8 @@ export function applyLevelGesture(
 			return transformObjects(document, gesture.ids, gesture.transform);
 		case 'doodad':
 			return addDoodad(document, gesture, nextId);
+		case 'catalog':
+			return addCatalogActor(document, gesture, nextId);
 		case 'spawn':
 			return addSpawn(document, gesture.pose, nextId);
 		case 'trigger':
@@ -632,6 +634,28 @@ function addDoodad(
 			],
 		},
 		selectIds: [id],
+	};
+}
+
+function addCatalogActor(
+	document: LevelDocument,
+	gesture: Extract<LevelGesture, { kind: 'catalog' }>,
+	nextId: () => string
+): LevelEdit {
+	const names = new Set(document.entities.map((entity) => entity.name));
+	let ordinal = 1;
+	while (names.has(`${gesture.typeId}-${ordinal}`)) ordinal++;
+	const entity: EntityPlacement = {
+		id: nextId(),
+		typeId: 'catalog',
+		catalog: { typeId: gesture.typeId },
+		name: `${gesture.typeId}-${ordinal}`,
+		pose: gesture.pose,
+		props: copyData(gesture.props ?? {}),
+	};
+	return {
+		document: { ...document, entities: [...document.entities, entity] },
+		selectIds: [entity.id],
 	};
 }
 

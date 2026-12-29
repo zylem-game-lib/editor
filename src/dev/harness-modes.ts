@@ -1,14 +1,15 @@
 /** Shared mode profiles for the editor, its development harness, and Creator. */
 
-import type { LevelDocument, LevelLayerId } from '@zylem/bridge';
+import type { LevelLayerId } from '@zylem/bridge';
 import { proxy } from 'valtio/vanilla';
-import { subscribeKey } from 'valtio/vanilla/utils';
 import { sendDebugEnabled, sendTool } from '../bridge/commands';
 import { mirrorProxy } from '../components/common/proxy-mirror';
 import { setDebugStore } from '../components/editor-store';
 import { debugState, setDebugTool } from '../components/entities/entities-state';
 import {
-	isTilemapLevel,
+	clearLevelSelection,
+	ensureWorldMesh,
+	type LevelState,
 	levelState,
 	levelStore,
 	setActiveLayer,
@@ -18,6 +19,7 @@ import {
 	setLevelShown,
 } from '../components/level/level-state';
 import { resetNavigationTool } from '../components/navigation/navigation-state';
+import { setArmedType } from '../components/toolbar/catalog-state';
 import {
 	type ModeTool,
 	optionsToolbarActions,
@@ -43,15 +45,11 @@ export function modeGroup(id: HarnessModeId): '2D' | '3D' | null {
 	return null;
 }
 
-export function modeUnavailableReason(id: HarnessModeId, document: LevelDocument): string | null {
-	const group = modeGroup(id);
-	if (group === '2D' && !isTilemapLevel(document)) return 'Requires a tilemap level';
-	if (group === '3D' && isTilemapLevel(document)) return 'Requires a 3D level';
-	return null;
-}
-
-export function modeForLayer(layer: LevelLayerId, document: LevelDocument): AuthoringModeId {
-	if (isTilemapLevel(document)) return layer === 'solid' ? 'level-2d' : 'tile-editor';
+export function modeForLayer(
+	layer: LevelLayerId,
+	dimension: LevelState['authoringDimension'] = levelState.authoringDimension
+): AuthoringModeId {
+	if (dimension === '2d') return layer === 'doodad' ? 'tile-editor' : 'level-2d';
 	return layer === 'doodad' ? 'material-decorator' : 'world-mesh';
 }
 
@@ -79,12 +77,9 @@ export const HARNESS_SLOT_LABELS = {
 	'bind-variable': 'Bind variable',
 	geometry: 'Geometry',
 	collision: 'Collision',
-	'parallax-x': 'Horizontal parallax',
-	'parallax-y': 'Vertical parallax',
 	'navigation-2d': '2D navigation authoring',
 	'place-camera': 'Place camera',
 	'stamp-maker': 'Stamp Maker',
-	'place-actor': 'Place catalog actor',
 };
 
 export type HarnessSlotId = keyof typeof HARNESS_SLOT_LABELS;
@@ -153,12 +148,13 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		'duplicate-selection',
 		'delete',
 		'toggle-collision-overlay',
-		'parallax-x',
-		'parallax-y',
+		'add-spawn',
+		'add-trigger',
+		'place-actor',
 		'navigation-2d',
 		'place-camera',
 	]),
-	levelBuilderMode('tile-editor', '2D Tile Editor', 'entity', [
+	levelBuilderMode('tile-editor', '2D Tile Editor', 'doodad', [
 		'tile-paint',
 		'tile-erase',
 		'tile-eyedropper',
@@ -167,10 +163,9 @@ export const HARNESS_MODES: readonly HarnessModeProfile[] = [
 		'tile-flip-v',
 		'tile-rotate',
 		'stamp-maker',
-		'add-spawn',
-		'add-trigger',
-		'place-actor',
 		'delete',
+		'parallax-x',
+		'parallax-y',
 	]),
 	levelBuilderMode('world-mesh', 'World Mesh Editor', 'solid', [
 		'draw-brush',
@@ -244,34 +239,28 @@ export const harnessModeState = proxy<{
 /** Solid-reactive view of {@link harnessModeState}. */
 export const harnessModeStore = mirrorProxy(harnessModeState);
 
-/** A host can switch documents without remounting the editor. */
-export function installModeGuard(): () => void {
-	return subscribeKey(levelState, 'document', (document) => {
-		const id = harnessModeState.id;
-		if (id && modeUnavailableReason(id, document)) {
-			applyHarnessMode('entity-editor', { resetView: true });
-		}
-	});
-}
-
 /** Embeds can enter level editing before a host has chosen a mode. */
 export function currentToolbarMode(): HarnessModeId {
 	return (
 		harnessModeStore.id ??
 		(levelStore.active
-			? modeForLayer(levelStore.activeLayer, levelStore.document)
+			? modeForLayer(levelStore.activeLayer, levelStore.authoringDimension)
 			: 'entity-editor')
 	);
 }
 
-/** Clicking an already selected mode leaves its current tool and selection in place. */
+/** Only an explicit choice can create geometry. Following a pick or restoring a mode cannot. */
 export function selectAuthoringMode(id: AuthoringModeId): void {
-	if (harnessModeState.id !== id) applyHarnessMode(id);
+	if (harnessModeState.id !== id || (modeGroup(id) && !levelState.active)) applyHarnessMode(id);
+	if (id === 'world-mesh') {
+		const created = ensureWorldMesh();
+		if (created && viewState.preset === 'game') setViewPreset('isometric');
+	}
 }
 
-/** World Mesh shares one mode across the solid and entity layers. */
+/** Both level editors handle solids and entity placements in one mode. */
 export function selectLevelLayer(layer: LevelLayerId): void {
-	const id = modeForLayer(layer, levelState.document);
+	const id = modeForLayer(layer);
 	if (harnessModeState.id === id && levelState.activeLayer === layer && levelState.active) return;
 	activateMode(id, undefined, layer);
 }
@@ -347,11 +336,11 @@ export function applyHarnessMode(
 	options?: HarnessModeApplyOptions
 ): void {
 	if (id === 'stage-editor') id = 'entity-editor';
-	if (id === 'level-builder-mesh') id = modeForLayer('solid', levelState.document);
+	if (id === 'level-builder-mesh') id = modeForLayer('solid');
 	if (id === 'level-builder-navigation') {
-		activateMode(modeForLayer('entity', levelState.document), options, 'entity');
+		activateMode(modeForLayer('entity'), options, 'entity');
 	} else if (id === 'level-builder-decoration') {
-		activateMode(modeForLayer('doodad', levelState.document), options, 'doodad');
+		activateMode(modeForLayer('doodad'), options, 'doodad');
 	} else {
 		activateMode(id, options);
 	}
@@ -362,7 +351,6 @@ function activateMode(
 	options?: HarnessModeApplyOptions,
 	layer?: LevelLayerId
 ): void {
-	if (modeUnavailableReason(id, levelState.document)) return;
 	resetNavigationTool();
 	const profile = harnessModeProfile(id);
 	const previous = harnessModeState.id;
@@ -379,16 +367,31 @@ function activateMode(
 		}
 	}
 
-	// The two tilemap modes share one orthographic view, including its pan and zoom.
-	if (modeGroup(id) === '2D') {
+	// Both 2D modes share one orthographic view, including its pan and zoom.
+	const group = modeGroup(id);
+	if (group === '2D') {
 		if (viewState.preset !== 'front') setViewPreset('front');
 	} else if (
+		group === '3D' &&
+		(viewState.preset === 'front' || viewState.preset === 'game') &&
+		levelState.authoringDimension === '2d'
+	) {
+		// A gameplay camera looking down Z would show the ground edge-on.
+		setViewPreset('isometric');
+	} else if (
 		id === 'hud-view' ||
-		(id === 'game-preview' && viewState.preset === 'front' && isTilemapLevel(levelState.document))
+		(id === 'game-preview' &&
+			viewState.preset === 'front' &&
+			levelState.authoringDimension === '2d')
 	) {
 		setViewPreset('game');
 	}
 
+	if (group) {
+		const dimension = group === '2D' ? '2d' : '3d';
+		if (!options?.keepTool && dimension !== levelState.authoringDimension) clearLevelSelection();
+		levelState.authoringDimension = dimension;
+	}
 	if (profile.level && !options?.keepTool) resetLevelTools();
 	else releaseArmedToolOutside(id === 'game-preview' || id === 'hud-view' ? [] : profile.context);
 	if (profile.level && profile.layer) {
@@ -452,6 +455,7 @@ function armedContextAction(): HarnessContextAction | null {
 			const kind = levelState.placement?.kind;
 			if (kind === 'spawn') return 'add-spawn';
 			if (kind === 'trigger') return 'add-trigger';
+			if (kind === 'catalog') return 'place-actor';
 			if (kind === 'doodad') return 'add-doodad';
 			return 'add-object';
 		}
@@ -464,6 +468,7 @@ function armedContextAction(): HarnessContextAction | null {
 function releaseArmedToolOutside(context: readonly HarnessContextAction[]): void {
 	const armed = armedContextAction();
 	if (!armed || context.includes(armed)) return;
+	if (armed === 'place-actor') setArmedType(null);
 	setDebugTool('none');
 	sendTool('none');
 	setLevelPlacement(null);

@@ -205,9 +205,9 @@ const BoxTrigger: Component<{ close?: () => void }> = (props) => (
 	</ToolbarButton>
 );
 
-/** A tilemap always uses a rectangular zone. Only box volumes are available in 3D. */
+/** 2D uses a rectangular zone. Only box volumes are available in 3D. */
 export const TriggerMenu: Component = () => (
-	<Show when={!levelStore.document.tilemap} fallback={<BoxTrigger />}>
+	<Show when={levelStore.authoringDimension === '3d'} fallback={<BoxTrigger />}>
 		<MenuButton
 			label="Add box trigger"
 			selected={isTriggerArmed(debugStore.tool, levelStore.placement)}

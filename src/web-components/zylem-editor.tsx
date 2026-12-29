@@ -30,7 +30,6 @@ import {
 	type HarnessModeApplyOptions,
 	type HarnessModeId,
 	harnessCapturesKeys,
-	installModeGuard,
 	type LegacyModeId,
 	onHarnessModeChange,
 } from '../dev/harness-modes';
@@ -283,7 +282,6 @@ export class ZylemEditorElement extends HTMLElement {
 			// the gizmo snaps to whatever the toolbar shows.
 			connectTransformState(),
 			connectViewState(),
-			installModeGuard(),
 			installHistoryShortcuts({ enabled: this._config.enableUndoShortcut !== false }),
 			installToolShortcuts({ enabled: this._config.enableEscapeShortcut !== false }),
 			// Read per keystroke: the controller arrives after the first render, and

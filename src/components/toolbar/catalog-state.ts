@@ -34,6 +34,11 @@ export const catalogState = proxy<CatalogState>({
 /** Solid-reactive view of {@link catalogState}, for components. */
 export const catalogStore = mirrorProxy(catalogState);
 
+/** Hosts registered before the 2D flag was introduced also publish sprites. */
+export function is2DPlacementType(type: EntityTypeDescriptor): boolean {
+	return type.placeableIn2D !== false;
+}
+
 export function setEntityCatalog(entities: EntityTypeDescriptor[]): void {
 	catalogState.entities = entities;
 

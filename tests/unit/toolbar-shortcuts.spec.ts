@@ -296,7 +296,35 @@ describe('installToolbarShortcuts', () => {
 		expect(levelState.activeLayer).toBe('entity');
 	});
 
-	it('gives each tilemap mode its own Add shortcut and blocks 3D tools', () => {
+	it('arms a spawn without a tilemap and returns to the level after toggling Build', () => {
+		uninstall = installToolbarShortcuts();
+		applyHarnessMode('level-2d');
+		press({ key: 'a' });
+		expect(levelState.placement?.kind).toBe('spawn');
+		press({ key: 'b' });
+		press({ key: 'b' });
+		expect(harnessModeState.id).toBe('level-2d');
+		expect(levelState.activeLayer).toBe('entity');
+	});
+
+	it('keeps the 2D catalog palette shortcut in the Level Editor', () => {
+		uninstall = installToolbarShortcuts();
+		let opened = 0;
+		stopCapture.push(
+			registerAddPaletteOpener(() => {
+				opened++;
+				return true;
+			})
+		);
+		applyHarnessMode('level-2d');
+		press({ key: 'A', shiftKey: true });
+		expect(opened).toBe(1);
+		applyHarnessMode('tile-editor');
+		press({ key: 'A', shiftKey: true });
+		expect(opened).toBe(1);
+	});
+
+	it('uses the 2D level layer for Add and keeps placement out of the Tile Editor', () => {
 		loadLevelDocument({
 			version: 2,
 			entities: [],
@@ -317,13 +345,17 @@ describe('installToolbarShortcuts', () => {
 		applyHarnessMode('level-2d');
 		press({ key: 'a' });
 		expect(getDebugTool()).toBe('collision-box');
+		selectLevelLayer('entity');
+		press({ key: 'a' });
+		expect(levelState.placement?.kind).toBe('spawn');
 		applyHarnessMode('tile-editor');
 		press({ key: '4' });
 		press({ key: 't' });
 		expect(levelState.elementMode).toBe('object');
 		expect(levelState.drawShape.turn).toBe(0);
 		press({ key: 'a' });
-		expect(levelState.placement?.kind).toBe('spawn');
+		expect(getDebugTool()).toBe('none');
+		expect(levelState.placement).toBeNull();
 		press({ key: 'b' });
 		expect(harnessModeState.id).toBe('entity-editor');
 		press({ key: 'b' });
@@ -679,6 +711,21 @@ describe('installToolbarShortcuts', () => {
 			expect(event.defaultPrevented).toBe(false);
 			expect(levelState.document.solids).toHaveLength(1);
 		});
+	});
+
+	it('keeps Space available to activate a focused placement card in the editor shadow root', () => {
+		uninstall = installToolbarShortcuts();
+		setSpaceHeld(false);
+		const host = document.createElement('div');
+		document.body.append(host);
+		const button = document.createElement('button');
+		button.dataset.placementId = 'player-start';
+		host.attachShadow({ mode: 'open' }).append(button);
+		button.focus();
+		const event = keydown({ key: ' ', composed: true });
+		button.dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+		expect(viewState.spaceHeld).toBe(false);
 	});
 
 	it('holds Space as a temporary custom camera and restores on release', () => {

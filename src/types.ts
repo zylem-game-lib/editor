@@ -3,7 +3,7 @@
  * These mirror types from game-lib to avoid direct dependencies.
  */
 
-import type { StageMetadata } from '@zylem/bridge';
+import type { EntitySummaryPayload, StageMetadata } from '@zylem/bridge';
 
 export interface Vector3Like {
 	x: number;
@@ -15,6 +15,8 @@ export interface BaseEntityInterface {
 	uuid: string;
 	name: string;
 	type?: string | undefined;
+	/** Runtime link from a catalog actor to its level placement. */
+	levelPlacement?: EntitySummaryPayload['levelPlacement'];
 	position?: Vector3Like | undefined;
 	rotation?: Vector3Like | undefined;
 	scale?: Vector3Like | undefined;

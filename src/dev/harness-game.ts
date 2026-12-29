@@ -9,11 +9,21 @@
  */
 
 import '@zylem/game-lib/web-components';
+import { registerEntityType } from '@zylem/game-lib/catalog';
 import { createCamera, createGame, createStage } from '@zylem/game-lib/core';
-import { createBox, createPlane, createSphere } from '@zylem/game-lib/entity';
+import { createBox, createPlane, createSphere, createSprite } from '@zylem/game-lib/entity';
 import { Color } from 'three';
 
 import { attachEditorStateBridge } from '../host/editor-host';
+
+/** A self-contained sprite for exercising 2D placement without a host's asset pack. */
+const starIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32">
+	<path d="M16 2 21 11 31 13 24 20 25 30 16 25 7 30 8 20 1 13 11 11Z"
+		fill="#ffc83d" stroke="#813a18" stroke-width="1.5" stroke-linejoin="round"/>
+	<path d="M16 6 18 13 27 14 16 17 5 14 14 13Z" fill="#fff4a3"/>
+	<circle cx="13" cy="18" r="1.5" fill="#472e40"/>
+	<circle cx="19" cy="18" r="1.5" fill="#472e40"/>
+</svg>`;
 
 /** A floor plus a handful of primitives at snap-aligned positions. */
 function createHarnessStage() {
@@ -101,6 +111,22 @@ export function createHarnessGameElement(): HTMLElement {
  * @returns The running game.
  */
 export function bootstrapHarnessGame(element: HTMLElement): ReturnType<typeof createGame> {
+	const unregisterStar = registerEntityType({
+		id: 'harness-star',
+		label: 'Star sprite',
+		group: 'Sprites',
+		icon: starIcon,
+		placeableIn2D: true,
+		create: ({ position }) =>
+			createSprite({
+				position,
+				size: { x: 1, y: 1, z: 1 },
+				images: [{ name: 'star', file: `data:image/svg+xml,${encodeURIComponent(starIcon)}` }],
+				collision: { static: true, sensor: true },
+			}),
+	});
+	import.meta.hot?.dispose(unregisterStar);
+
 	attachEditorStateBridge({
 		onStateDispatch(payload) {
 			console.debug('[editor harness] editor command', payload);

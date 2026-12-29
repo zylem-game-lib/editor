@@ -12,7 +12,7 @@
  * click — and the mirrors lag the proxies by a microtask.
  */
 
-import type { BrushShape, LevelElementMode } from '@zylem/bridge';
+import type { BrushShape, LevelElementMode, LevelPlacementArm } from '@zylem/bridge';
 import { snapshot } from 'valtio/vanilla';
 import {
 	sendAddType,
@@ -32,7 +32,6 @@ import {
 import {
 	duplicateLevelSelection,
 	hasLevelSelection,
-	isTilemapLevel,
 	levelState,
 	playLevelDocument,
 	setLevelDrawShape,
@@ -45,7 +44,12 @@ import { stageState } from '../stages/stage-state';
 import { openTexturing, publishBrush } from '../texturing/texturing-state';
 import { setGridVisible, setSnapEnabled, transformState } from '../transform/transform-state';
 import { resolvePlacementTarget } from './add-button-state';
-import { catalogState, getEntityDescriptor, setArmedType } from './catalog-state';
+import {
+	catalogState,
+	getEntityDescriptor,
+	is2DPlacementType,
+	setArmedType,
+} from './catalog-state';
 import { canClip, canShear } from './level-tool-state';
 import { resolveTransformTarget } from './transform-button-state';
 import { setViewPreset } from './view-state';
@@ -66,7 +70,7 @@ export function toggleDebug(): void {
 	setDebugStore('debug', enabled);
 	sendDebugEnabled(enabled);
 	if (!enabled) resetNavigationTool();
-	if (enabled) setViewPreset(isTilemapLevel(levelState.document) ? 'front' : 'free');
+	if (enabled) setViewPreset(levelState.authoringDimension === '2d' ? 'front' : 'free');
 }
 
 /**
@@ -79,7 +83,10 @@ function activateTool(tool: DebugTools): void {
 	resetNavigationTool();
 	setDebugTool(tool);
 	sendTool(tool);
-	if (tool !== 'add') setLevelPlacement(null);
+	if (tool !== 'add') {
+		if (levelState.placement?.kind === 'catalog') setArmedType(null);
+		setLevelPlacement(null);
+	}
 }
 
 /**
@@ -164,12 +171,20 @@ export function toggleTransformTool(tool: TransformTool): boolean {
  * @returns `false` when the catalog has no such type.
  */
 export function armAddType(typeId: string): boolean {
-	// Level catalog placement creates 3D doodads. Tilemap actors require their own tool.
-	if (levelState.active && isTilemapLevel(levelState.document)) return false;
 	const descriptor = getEntityDescriptor(typeId);
 	if (!descriptor) return false;
 
 	const props = descriptor.defaultProps ? snapshot(descriptor.defaultProps) : undefined;
+	if (levelState.active && levelState.authoringDimension === '2d') {
+		// The tile editor has no entity placement tool, including for host shortcuts.
+		if (levelState.activeLayer === 'doodad' || !is2DPlacementType(descriptor)) return false;
+		armEntityPlacement({
+			kind: 'catalog',
+			typeId: descriptor.id,
+			...(props ? { props } : {}),
+		});
+		return true;
+	}
 	setArmedType(descriptor.id);
 	// Snapshotted: the props cross the bridge into the game, which should not
 	// receive a live handle on the editor's store.
@@ -194,8 +209,11 @@ export function armAddType(typeId: string): boolean {
  * @returns `false` on an empty catalog, the one state with nothing to arm.
  */
 export function armAddTool(): boolean {
+	const types = catalogState.entities;
 	const descriptor = resolvePlacementTarget(
-		catalogState.entities,
+		levelState.active && levelState.authoringDimension === '2d'
+			? types.filter(is2DPlacementType)
+			: types,
 		catalogState.armedTypeId,
 		catalogState.lastTypeId
 	);
@@ -434,28 +452,24 @@ export function resetLevelTools(): void {
 	setLevelElementMode('object');
 }
 
-/** Arm a spawn marker on the entity layer. The click is recorded in the document. */
-export function armSpawnTool(): void {
+/** These placements belong to the level. The stage's direct Add tool must stay disarmed. */
+function armEntityPlacement(placement: Exclude<LevelPlacementArm, { kind: 'doodad' }>): void {
 	levelState.activeLayer = 'entity';
 	setLevelElementMode('object');
-	setArmedType(null);
+	setArmedType(placement.kind === 'catalog' ? placement.typeId : null);
 	sendAddType(null);
-	resetNavigationTool();
-	setDebugTool('add');
-	sendTool('add');
-	setLevelPlacement({ kind: 'spawn' });
+	activateTool('add');
+	setLevelPlacement(placement);
+}
+
+/** Arm a spawn marker on the entity layer. The click is recorded in the document. */
+export function armSpawnTool(): void {
+	armEntityPlacement({ kind: 'spawn' });
 }
 
 /** Arm a trigger volume on the entity layer. */
 export function armTriggerTool(): void {
-	levelState.activeLayer = 'entity';
-	setLevelElementMode('object');
-	setArmedType(null);
-	sendAddType(null);
-	resetNavigationTool();
-	setDebugTool('add');
-	sendTool('add');
-	setLevelPlacement({ kind: 'trigger', size: { x: 2, y: 2, z: 2 } });
+	armEntityPlacement({ kind: 'trigger', size: { x: 2, y: 2, z: 2 } });
 }
 
 /** Pause or resume the simulation, in the editor and the game. */

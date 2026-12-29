@@ -56,8 +56,11 @@ function resolveToolOverride(
 	if (ctx.mode === 'material-decorator' && ctx.tool === 'paint') {
 		return { id: 'uv-brush', title: 'UV Brush' };
 	}
+	if (ctx.mode === 'level-2d' && ctx.tool === 'add' && ctx.placement?.kind === 'catalog') {
+		return { id: 'level-placement', title: 'Place Actor or Sprite' };
+	}
 	if (
-		(ctx.mode === 'world-mesh' || ctx.mode === 'tile-editor') &&
+		(ctx.mode === 'world-mesh' || ctx.mode === 'level-2d') &&
 		ctx.tool === 'add' &&
 		(ctx.placement?.kind === 'spawn' || ctx.placement?.kind === 'trigger')
 	) {

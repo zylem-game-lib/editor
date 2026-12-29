@@ -41,7 +41,6 @@ import {
 import {
 	applyHarnessMode,
 	harnessModeState,
-	installModeGuard,
 	onHarnessModeChange,
 	selectAuthoringMode,
 } from '../../src/dev/harness-modes';
@@ -252,31 +251,32 @@ describe('level-state tilemap integration', () => {
 		expect(levelState.document.tilemap?.collision[0]?.oneWay).toBe(true);
 	});
 
-	it('routes scene picks between tilemap collision and editable spawn and trigger markers', () => {
+	it('routes 2D collision, marker and catalog actor picks to the Level Editor', () => {
 		applyHarnessMode('entity-editor');
 		const doc = makeDoc();
-		doc.entities = ['spawn', 'zone'].map((typeId) => ({
+		doc.entities = ['spawn', 'zone', 'catalog'].map((typeId) => ({
 			id: typeId,
 			name: typeId,
 			typeId,
+			...(typeId === 'catalog' && { catalog: { typeId: 'runner' } }),
 			pose: { position: { x: 5, y: -1, z: 0 } },
 			props: {},
 		}));
 		loadLevelDocument(doc);
-		for (const id of ['spawn', 'zone']) {
+		for (const id of ['spawn', 'zone', 'catalog']) {
+			applyHarnessMode('tile-editor');
 			applyLevelSelect({ id: 'bound-1' });
 			expect(harnessModeState.id).toBe('level-2d');
+			expect(levelState.activeLayer).toBe('solid');
+			applyHarnessMode('tile-editor');
 			applyLevelSelect({ id });
-			expect(harnessModeState.id).toBe('tile-editor');
+			expect(harnessModeState.id).toBe('level-2d');
 			expect(levelState.activeLayer).toBe('entity');
 			expect(levelState.selectedIds).toEqual([id]);
 		}
 	});
 
-	it('opens both tilemap modes in front view, rejects 3D tools and falls back on stage change', async ({
-		onTestFinished,
-	}) => {
-		onTestFinished(installModeGuard());
+	it('switches between both dimensions without losing a loaded tilemap or locking the mode', () => {
 		harnessModeState.id = null;
 		applyHarnessMode('entity-editor');
 		setViewPreset('free');
@@ -285,19 +285,43 @@ describe('level-state tilemap integration', () => {
 		expect(cameraIdForPreset(viewState.preset)).toBe('editor:front');
 		applyHarnessMode('tile-editor');
 		expect(viewState.preset).toBe('front');
-		expect(levelState.activeLayer).toBe('entity');
+		expect(levelState.activeLayer).toBe('doodad');
 		const seen: string[] = [];
 		const stop = onHarnessModeChange((id) => seen.push(id));
 		selectAuthoringMode('world-mesh');
+		expect(viewState.preset).toBe('isometric');
 		applyHarnessMode('material-decorator');
-		expect(harnessModeState.id).toBe('tile-editor');
+		expect(levelState.document.tilemap).toEqual(makeTilemap());
+		expect(harnessModeState.id).toBe('material-decorator');
 		loadLevelDocument({ version: 2, solids: [], doodads: [], entities: [] });
-		await Promise.resolve();
-		expect(harnessModeState.id).toBe('entity-editor');
-		expect(levelState.active).toBe(false);
-		expect(viewState.preset).toBe('game');
 		applyHarnessMode('tile-editor');
-		expect(seen).toEqual(['entity-editor']);
+		expect(seen).toEqual(['world-mesh', 'material-decorator', 'tile-editor']);
 		stop();
+	});
+
+	it('shows the new world from an angle when opened from a tilemap gameplay camera', () => {
+		applyHarnessMode('entity-editor', { resetView: true });
+		loadLevelDocument(makeDoc());
+		selectAuthoringMode('world-mesh');
+		expect(viewState.preset).toBe('isometric');
+		expect(levelState.document.tilemap).toEqual(makeTilemap());
+		expect(levelState.document.terrain).toHaveLength(1);
+		expect(undoLevel()).toBe(true);
+		expect(levelState.document).toEqual(makeDoc());
+	});
+
+	it('distinguishes 2D collision from world geometry and decoration in the same level', () => {
+		const doc = makeDoc();
+		const pose = { position: { x: 1, y: 2, z: 3 } };
+		doc.doodads.push({ id: 'crate', typeId: 'box', pose, props: {} });
+		doc.solids.push({ id: 'wall', planes: [] });
+		loadLevelDocument(doc);
+		applyHarnessMode('tile-editor');
+		applyLevelSelect({ id: 'wall' });
+		expect(harnessModeState.id).toBe('world-mesh');
+		applyLevelSelect({ id: 'crate' });
+		expect(harnessModeState.id).toBe('material-decorator');
+		applyLevelSelect({ id: 'bound-1' });
+		expect(harnessModeState.id).toBe('level-2d');
 	});
 });

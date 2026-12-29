@@ -25,6 +25,7 @@ import {
 } from '../../dev/harness-modes';
 import { debugState, setSelectedEntityId } from '../entities/entities-state';
 import { clearLevelSelection, layerOf, levelState } from '../level/level-state';
+import { hasTileCollision } from '../level/tilemap-document';
 import { stageState } from '../stages/stage-state';
 
 /** Whether picks choose the mode: a mode is applied, and it is not Game Preview. */
@@ -60,11 +61,16 @@ export function modeForEntitySelection(): HarnessModeId | null {
  * `pickedId` decides when the selection spans layers.
  */
 export function modeForLevelSelection(pickedId?: string | null): HarnessModeId | null {
-	if (levelState.selectedElements.length > 0) return modeForLayer('solid', levelState.document);
+	if (levelState.selectedElements.length > 0) return 'world-mesh';
 	const ids = levelState.selectedIds;
 	const id = pickedId && ids.includes(pickedId) ? pickedId : ids[ids.length - 1];
-	const layer = id ? layerOf(levelState.document, id) : null;
-	return layer ? modeForLayer(layer, levelState.document) : null;
+	if (!id) return null;
+	const layer = layerOf(levelState.document, id);
+	// Map bounds and world solids share a layer. Markers can be edited in either dimension.
+	if (layer === 'solid')
+		return hasTileCollision(levelState.document, id) ? 'level-2d' : 'world-mesh';
+	if (layer === 'doodad') return 'material-decorator';
+	return layer ? modeForLayer(layer) : null;
 }
 
 function showMode(mode: HarnessModeId): void {

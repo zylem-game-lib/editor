@@ -6,10 +6,14 @@ import { debugStore, setDebugStore } from '../../src/components/editor-store';
 import { getDebugTool, setDebugTool } from '../../src/components/entities/entities-state';
 import {
 	deleteLevelSelection,
+	levelHasUnsavedChanges,
 	levelState,
 	loadLevelDocument,
+	redoLevel,
 	resetLevelEditor,
 	selectLevelObject,
+	snapshotLevelDocument,
+	undoLevel,
 } from '../../src/components/level/level-state';
 import {
 	catalogState,
@@ -124,22 +128,21 @@ describe('harness modes', () => {
 		expect(isHarnessSlot('navmesh')).toBe(false);
 	});
 
-	it('keeps collision separate from tile painting and marks unfinished tools as disabled', () => {
+	it('groups 2D placement with collision and parallax with tile painting', () => {
 		const level = harnessModeProfile('level-2d');
 		const tiles = harnessModeProfile('tile-editor');
-		expect(level.context).toContain('draw-collision-box');
-		expect(level.context).not.toContain('tile-paint');
-		expect(tiles.context).toContain('tile-paint');
-		expect(tiles.context).toContain('add-spawn');
-		expect(tiles.context).toContain('add-trigger');
-		expect(tiles.context).not.toContain('draw-collision-box');
-		expect(level.context.filter(isHarnessSlot)).toEqual([
-			'parallax-x',
-			'parallax-y',
-			'navigation-2d',
-			'place-camera',
-		]);
-		expect(tiles.context.filter(isHarnessSlot)).toEqual(['stamp-maker', 'place-actor']);
+		expect(level.layer).toBe('solid');
+		expect(tiles.layer).toBe('doodad');
+		for (const action of ['draw-collision-box', 'add-spawn', 'add-trigger', 'place-actor']) {
+			expect(level.context).toContain(action);
+			expect(tiles.context).not.toContain(action);
+		}
+		for (const action of ['tile-paint', 'parallax-x', 'parallax-y']) {
+			expect(tiles.context).toContain(action);
+			expect(level.context).not.toContain(action);
+		}
+		expect(level.context.filter(isHarnessSlot)).toEqual(['navigation-2d', 'place-camera']);
+		expect(tiles.context.filter(isHarnessSlot)).toEqual(['stamp-maker']);
 	});
 
 	it('gives Material Decorator the doodad layer and the look tools', () => {
@@ -249,6 +252,49 @@ describe('applyHarnessMode', () => {
 	afterEach(() => {
 		for (const stop of stopCapture) stop();
 		stopCapture = [];
+	});
+
+	it('opens both 2D modes without a tilemap and switches the editing plane with the mode', () => {
+		applyHarnessMode('entity-editor');
+		const { channel } = getZylemBridge();
+		for (const mode of ['level-2d', 'tile-editor', 'material-decorator'] as const) {
+			selectAuthoringMode(mode);
+			expect(harnessModeState.id).toBe(mode);
+			expect(levelState.active).toBe(true);
+			expect(channel.getState('level:sync')?.authoringDimension).toBe(
+				mode === 'material-decorator' ? '3d' : '2d'
+			);
+		}
+		expect(viewState.preset).not.toBe('front');
+	});
+
+	it('creates one editable world on demand and preserves it across undo, redo and reload', () => {
+		applyHarnessMode('entity-editor', { resetView: true });
+		const empty = snapshotLevelDocument();
+		selectAuthoringMode('world-mesh');
+		expect(viewState.preset).toBe('isometric');
+		const created = snapshotLevelDocument();
+		expect(created.document.terrain).toMatchObject([
+			{ cells: 16, pose: { position: { x: 0, y: 0, z: 0 } } },
+		]);
+		expect(levelHasUnsavedChanges()).toBe(true);
+		selectAuthoringMode('world-mesh');
+		expect(levelState.selectedIds).toEqual([created.document.terrain?.[0]?.id]);
+		selectAuthoringMode('level-2d');
+		expect(levelState.selectedIds).toEqual([]);
+		selectAuthoringMode('entity-editor');
+		selectAuthoringMode('world-mesh');
+		expect(levelState.undoDepth).toBe(1);
+		expect(undoLevel()).toBe(true);
+		expect(snapshotLevelDocument()).toEqual(empty);
+		expect(levelHasUnsavedChanges()).toBe(false);
+		expect(redoLevel()).toBe(true);
+		expect(snapshotLevelDocument()).toEqual(created);
+		selectAuthoringMode('entity-editor');
+		loadLevelDocument(created.document);
+		selectAuthoringMode('world-mesh');
+		expect(snapshotLevelDocument()).toEqual(created);
+		expect(levelHasUnsavedChanges()).toBe(false);
 	});
 
 	it('opens World Mesh Editor with nothing armed', () => {
@@ -450,7 +496,6 @@ describe('the level document across modes', () => {
 	it('stays in the game through every mode', () => {
 		loadLevelDocument(oneSolid());
 		for (const { id } of HARNESS_MODES) {
-			if (id === 'level-2d' || id === 'tile-editor') continue;
 			applyHarnessMode(id);
 			const expected: LevelMessage =
 				id === 'game-preview'

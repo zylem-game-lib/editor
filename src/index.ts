@@ -1,4 +1,4 @@
-export type { LevelDocument } from '@zylem/bridge';
+export type { LevelDocument, LevelParallaxLayer } from '@zylem/bridge';
 export {
 	bridgeChannel,
 	connectEditorBridge,

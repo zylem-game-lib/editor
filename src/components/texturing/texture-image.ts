@@ -39,7 +39,7 @@ export function fitTextureSize(
 	};
 }
 
-function readAsDataUrl(file: Blob): Promise<string> {
+export function readAsDataUrl(file: Blob): Promise<string> {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(String(reader.result));
@@ -49,9 +49,10 @@ function readAsDataUrl(file: Blob): Promise<string> {
 }
 
 /** An image element once its pixels are in. Rejects for a URL that is not an image. */
-export function loadImage(url: string): Promise<HTMLImageElement> {
+export function loadImage(url: string, crossOrigin?: 'anonymous'): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
 		const image = new Image();
+		if (crossOrigin) image.crossOrigin = crossOrigin;
 		image.onload = () => resolve(image);
 		image.onerror = () => reject(new Error('The image could not be decoded.'));
 		image.src = url;

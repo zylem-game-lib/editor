@@ -15,10 +15,8 @@ import {
 	type HarnessMainAction,
 	harnessModeProfile,
 	modeDividerBefore,
-	modeUnavailableReason,
 	selectAuthoringMode,
 } from '../../dev/harness-modes';
-import { levelStore } from '../level/level-state';
 import { CameraMenu } from './CameraMenu';
 import { DebugButton } from './DebugButton';
 import { PanelsButton } from './PanelsButton';
@@ -62,12 +60,10 @@ const CommonButton: Component<CommonToolbarProps & { action: HarnessMainAction }
 		default: {
 			const Icon = MODE_ICONS[action];
 			const name = harnessModeProfile(action).label;
-			const reason = () => modeUnavailableReason(action, levelStore.document);
 			return (
 				<ToolbarButton
 					class={`zylem-mode-button zylem-mode-${toolbarModeFor(action)}`}
-					label={reason() ? `${name} (${reason()})` : name}
-					disabled={!!reason()}
+					label={name}
 					on={currentToolbarMode() === action}
 					onClick={() => selectAuthoringMode(action)}
 				>

@@ -5,7 +5,6 @@ import {
 	type LevelDocument,
 	type LevelLayerId,
 	MAX_TERRAIN_CELLS,
-	type LevelSpawnKind as SpawnKind,
 	sectorSizeOf,
 	sectorTint,
 } from '@zylem/bridge';
@@ -23,6 +22,7 @@ import { type Component, createMemo, createSignal, For, type JSX, Show } from 's
 import { selectLevelLayer } from '../../dev/harness-modes';
 import { PropertyRow } from '../common/PropertyRow';
 import { debugStore } from '../editor-store';
+import { catalogStore } from '../toolbar/catalog-state';
 import { type SectorGroup, solidsBySector } from './level-sectors';
 import {
 	captureLevelEdit,
@@ -42,6 +42,8 @@ import {
 	toggleLevelLayerHidden,
 	toggleLevelSectorHidden,
 } from './level-state';
+import { PlacementGrid } from './PlacementGrid';
+import { SPAWN_KIND_OPTIONS } from './placement-preview';
 import { TerrainBrushRadius } from './TerrainBrushRadius';
 import { TilemapSelectedEntity } from './TilemapNavigationSection';
 
@@ -50,8 +52,6 @@ const LAYERS: Array<{ id: LevelLayerId; label: string }> = [
 	{ id: 'doodad', label: 'Doodads' },
 	{ id: 'entity', label: 'Entities' },
 ];
-
-const SPAWN_KINDS: SpawnKind[] = ['player', 'enemy', 'item'];
 
 const SHAPES: Array<{ value: BrushShape; label: string }> = [
 	{ value: 'box', label: 'Box' },
@@ -77,22 +77,12 @@ function solidRow(solid: BrushSolid, compiles: boolean): LevelRow {
 	};
 }
 
-function placementRows(document: LevelDocument, layer: LevelLayerId): LevelRow[] {
-	if (layer === 'doodad') {
-		return document.doodads.map((doodad) => ({
-			id: doodad.id,
-			label: doodad.typeId,
-			detail: 'Visual',
-		}));
-	}
-	if (layer === 'entity') {
-		return document.entities.map((entity) => ({
-			id: entity.id,
-			label: entity.name || entity.typeId,
-			detail: entity.typeId === 'zone' ? 'Trigger' : String(entity.props.spawnKind ?? 'spawn'),
-		}));
-	}
-	return [];
+function doodadRows(document: LevelDocument): LevelRow[] {
+	return document.doodads.map((doodad) => ({
+		id: doodad.id,
+		label: doodad.typeId,
+		detail: 'Visual',
+	}));
 }
 
 /**
@@ -129,7 +119,11 @@ export const LevelSection: Component = () => {
 							<Show
 								when={layer.id === 'solid'}
 								fallback={
-									<LevelRows rows={placementRows(document(), layer.id)} selected={selected()} />
+									layer.id === 'entity' ? (
+										<PlacementGrid entities={document().entities} selected={selected()} />
+									) : (
+										<LevelRows rows={doodadRows(document())} selected={selected()} />
+									)
 								}
 							>
 								<For each={sectors()}>
@@ -303,9 +297,18 @@ export const MeshElementsView: Component = () => {
 	);
 };
 
-/** Focused spawn / trigger placement tool view. */
+/** Focused guidance while the next click places a level object. */
 export const LevelPlacementView: Component = () => {
-	const kind = () => levelStore.placement?.kind;
+	const guidance = () => {
+		const placement = levelStore.placement;
+		if (placement?.kind === 'catalog') {
+			const actor = catalogStore.entities.find((type) => type.id === placement.typeId);
+			return `Click on the level to place ${actor?.label ?? placement.typeId}.`;
+		}
+		return placement?.kind === 'trigger'
+			? 'Click on the level to place a trigger zone.'
+			: 'Click on the level to place a spawn marker.';
+	};
 	const entityId = () => {
 		const [only, ...rest] = levelStore.selectedIds;
 		if (!only || rest.length > 0) return null;
@@ -314,13 +317,9 @@ export const LevelPlacementView: Component = () => {
 
 	return (
 		<div class="panel-content">
-			<Callout>
-				{kind() === 'trigger'
-					? 'Click on the level to place a trigger zone. Press Escape to finish.'
-					: 'Click on the level to place a spawn marker. Press Escape to finish.'}
-			</Callout>
+			<Callout>{guidance()} Press Escape to cancel.</Callout>
 			<Show
-				when={levelStore.document.tilemap}
+				when={levelStore.authoringDimension === '2d'}
 				fallback={<Show when={entityId()}>{(id) => <EntityFields id={id()} />}</Show>}
 			>
 				<TilemapSelectedEntity />
@@ -331,7 +330,7 @@ export const LevelPlacementView: Component = () => {
 
 /** Doodad placements in the Material Decorator. */
 export const DoodadsListView: Component = () => {
-	const rows = () => placementRows(levelStore.document, 'doodad');
+	const rows = () => doodadRows(levelStore.document);
 	const selected = createMemo(() => new Set(levelStore.selectedIds));
 	return (
 		<Show when={rows().length > 0}>
@@ -530,39 +529,45 @@ const EntityFields: Component<{ id: string }> = (props) => {
 					onBlur={blur}
 				/>
 			</label>
-			<Show
-				when={isTrigger()}
-				fallback={
-					<>
-						<label class="zylem-level-props__row">
-							<span>Kind</span>
-							<select
-								class="zylem-transform-row__field"
-								value={String(entity()?.props.spawnKind ?? 'player')}
-								onFocus={focus}
-								onChange={(event) =>
-									patchLevelEntity(props.id, { spawnKind: event.currentTarget.value })
-								}
-								onBlur={blur}
-							>
-								<For each={SPAWN_KINDS}>{(kind) => <option value={kind}>{kind}</option>}</For>
-							</select>
-						</label>
-						<label class="zylem-level-props__row">
-							<span>Archetype</span>
-							<input
-								class="zylem-transform-row__field"
-								value={String(entity()?.props.archetype ?? '')}
-								onFocus={focus}
-								onInput={(event) =>
-									patchLevelEntity(props.id, { archetype: event.currentTarget.value })
-								}
-								onBlur={blur}
-							/>
-						</label>
-					</>
-				}
-			>
+			<Show when={entity()?.typeId === 'spawn'}>
+				<label class="zylem-level-props__row">
+					<span>Kind</span>
+					<select
+						class="zylem-transform-row__field"
+						value={String(entity()?.props.spawnKind ?? 'player')}
+						onFocus={focus}
+						onChange={(event) =>
+							patchLevelEntity(props.id, { spawnKind: event.currentTarget.value })
+						}
+						onBlur={blur}
+					>
+						<For each={SPAWN_KIND_OPTIONS}>
+							{(kind) => <option value={kind.value}>{kind.label}</option>}
+						</For>
+					</select>
+				</label>
+				<label class="zylem-level-props__row">
+					<span>Archetype</span>
+					<input
+						class="zylem-transform-row__field"
+						value={String(entity()?.props.archetype ?? '')}
+						onFocus={focus}
+						onInput={(event) =>
+							patchLevelEntity(props.id, { archetype: event.currentTarget.value })
+						}
+						onBlur={blur}
+					/>
+				</label>
+			</Show>
+			<Show when={entity()?.typeId !== 'spawn' && !isTrigger()}>
+				<div class="zylem-level-props__row">
+					<span>Actor type</span>
+					<span style={{ 'overflow-wrap': 'anywhere' }}>
+						{entity()?.catalog?.typeId ?? entity()?.typeId}
+					</span>
+				</div>
+			</Show>
+			<Show when={isTrigger()}>
 				<For each={['x', 'y', 'z'] as const}>
 					{(axis) => (
 						<label class="zylem-level-props__row">

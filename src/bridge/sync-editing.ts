@@ -19,9 +19,10 @@ import { pushOperation } from '../components/history/history-store';
 import {
 	applyIncomingGesture,
 	applyLevelSelect as applyLevelSelection,
+	levelState,
 } from '../components/level/level-state';
 import { followEntityPick, followLevelPick } from '../components/selection/selection-mode';
-import { setEntityCatalog } from '../components/toolbar/catalog-state';
+import { is2DPlacementType, setEntityCatalog } from '../components/toolbar/catalog-state';
 import { armTerrainTool, endToolAfterUse } from '../components/toolbar/toolbar-actions';
 import { notifySceneOperation } from '../host/scene-operation-hook';
 
@@ -54,6 +55,13 @@ export function applyLevelSelect(payload: LevelSelectPayload): void {
 
 export function applyCatalog(payload: { entities: EntityTypeDescriptor[] }): void {
 	setEntityCatalog(payload.entities);
+	const placement = levelState.placement;
+	if (
+		placement?.kind === 'catalog' &&
+		!payload.entities.some((type) => type.id === placement.typeId && is2DPlacementType(type))
+	) {
+		endToolAfterUse('place');
+	}
 }
 
 /** Record a committed game-side edit, and let the host observe it. */
@@ -70,7 +78,7 @@ export function applySceneOperation(op: SceneOperationPayload): void {
 	else if (op.kind === 'delete') endToolAfterUse('delete');
 }
 
-const PLACING_GESTURES = new Set<LevelGesture['kind']>(['doodad', 'spawn', 'trigger']);
+const PLACING_GESTURES = new Set<LevelGesture['kind']>(['doodad', 'spawn', 'trigger', 'catalog']);
 
 /** Apply a finished level gesture to the document, and spend the tool that made it. */
 export function applyLevelGesture(gesture: LevelGesture): void {

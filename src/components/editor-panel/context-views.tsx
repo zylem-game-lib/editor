@@ -19,6 +19,9 @@ import {
 	MeshElementsView,
 	TerrainBrushView,
 } from '../level/LevelSection';
+import { levelStore } from '../level/level-state';
+import { ParallaxSection } from '../level/ParallaxSection';
+import { parallaxPanel, setTilePanelSections } from '../level/parallax-panel';
 import { TilemapDecorationSection } from '../level/TilemapDecorationSection';
 import { TilemapLayersSection, TilemapMeshSection } from '../level/TilemapMeshSection';
 import {
@@ -47,23 +50,31 @@ const EntityInspectorView: Component = () => (
 	</>
 );
 
-const Level2DView: Component = () => (
+const Collision2DView: Component = () => (
 	<div class="panel-content zylem-tilemap-panel">
-		<TilemapPassabilitySection />
-		<TilemapMeshSection />
+		<Show
+			when={levelStore.document.tilemap}
+			fallback={
+				<EmptyState title="No tilemap">
+					Load a tilemap to draw collision shapes and edit passability.
+				</EmptyState>
+			}
+		>
+			<TilemapPassabilitySection />
+			<TilemapMeshSection />
+		</Show>
 	</div>
 );
 
-const TileEditorView: Component = () => (
+const Level2DView: Component = () => (
 	<>
 		<TilemapSelectedEntity />
 		<Accordion
 			stack
 			multiple
-			defaultValue={['brush']}
+			defaultValue={['collision', 'objects']}
 			items={[
-				{ id: 'brush', title: 'Tile Painting', content: () => <TilemapDecorationSection /> },
-				{ id: 'layers', title: 'Map Size & Layers', content: () => <TilemapLayersSection /> },
+				{ id: 'collision', title: 'Collision & Passability', content: () => <Collision2DView /> },
 				{
 					id: 'objects',
 					title: 'Spawns, Triggers & Actors',
@@ -72,6 +83,35 @@ const TileEditorView: Component = () => (
 			]}
 		/>
 	</>
+);
+
+const TileEditorView: Component = () => (
+	<Show
+		when={levelStore.document.tilemap}
+		fallback={
+			<>
+				<div class="panel-content">
+					<h4 class="zylem-section-title">Parallax Layers</h4>
+					<ParallaxSection />
+				</div>
+				<EmptyState title="No tilemap">
+					Load a tilemap and tileset to paint tiles and edit map layers.
+				</EmptyState>
+			</>
+		}
+	>
+		<Accordion
+			stack
+			multiple
+			value={parallaxPanel.sections}
+			onChange={setTilePanelSections}
+			items={[
+				{ id: 'brush', title: 'Tile Painting', content: () => <TilemapDecorationSection /> },
+				{ id: 'layers', title: 'Map Size & Layers', content: () => <TilemapLayersSection /> },
+				{ id: 'parallax', title: 'Parallax Layers', content: () => <ParallaxSection /> },
+			]}
+		/>
+	</Show>
 );
 
 const WorldMeshView: Component = () => (

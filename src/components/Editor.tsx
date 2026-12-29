@@ -102,7 +102,10 @@ export const Editor: Component<EditorProps> = (props) => {
 	};
 
 	const topInset = createMemo(() => debugStore.docks.top.thickness || TOOLBAR_STRIP_THICKNESS);
-	const bottomInset = createMemo(() => bottomDockOccupiedHeight(topInset()));
+	// The Console and Bridge dock is only shown while the game is in debug mode.
+	const bottomInset = createMemo(() =>
+		debugStore.debug ? bottomDockOccupiedHeight(topInset()) : 0
+	);
 
 	const controller: EditorController = {
 		openPanel: openEditor,
@@ -203,7 +206,9 @@ export const Editor: Component<EditorProps> = (props) => {
 						/>
 					</FloatingPanel>
 					<SidePanel topInset={topInset} bottomInset={bottomInset} />
-					<BottomDock topInset={topInset} />
+					<Show when={debugStore.debug}>
+						<BottomDock topInset={topInset} />
+					</Show>
 				</Show>
 
 				{/* Center area reserved for the game viewport */}

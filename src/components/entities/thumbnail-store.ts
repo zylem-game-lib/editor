@@ -58,16 +58,9 @@ export function removeEntityThumbnails(uuids: string[]): void {
 	);
 }
 
-/** Drop every thumbnail, e.g. when a new stage is loaded. */
-export function clearEntityThumbnails(): void {
-	setThumbnails(
-		produce((draft) => {
-			for (const uuid of Object.keys(draft)) {
-				revokeIfBlobUrl(draft[uuid]!.url);
-				delete draft[uuid];
-			}
-		})
-	);
+/** A repeated stage snapshot can include the same cached blob URLs. */
+export function retainEntityThumbnails(uuids: ReadonlySet<string>): void {
+	removeEntityThumbnails(Object.keys(thumbnails).filter((uuid) => !uuids.has(uuid)));
 }
 
 function revokeIfBlobUrl(url: string): void {

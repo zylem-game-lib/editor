@@ -10,7 +10,11 @@ import {
 	type LevelElementRef,
 } from '@zylem/bridge';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { applyLevelGesture, applySceneOperation } from '../../src/bridge/sync-editing';
+import {
+	applyCatalog,
+	applyLevelGesture,
+	applySceneOperation,
+} from '../../src/bridge/sync-editing';
 import { debugStore, setDebugStore } from '../../src/components/editor-store';
 import {
 	debugState,
@@ -19,13 +23,16 @@ import {
 	setPaused,
 	setSelectedEntityId,
 } from '../../src/components/entities/entities-state';
-import { clearHistory } from '../../src/components/history/history-store';
+import { clearHistory, historyHead } from '../../src/components/history/history-store';
 import {
 	levelState,
 	loadLevelDocument,
+	redoLevel,
 	resetLevelEditor,
 	setLevelDrawShape,
 	setLevelEditorActive,
+	snapshotLevelDocument,
+	undoLevel,
 } from '../../src/components/level/level-state';
 import { stageState } from '../../src/components/stages/stage-state';
 import {
@@ -34,6 +41,7 @@ import {
 	setEntityCatalog,
 } from '../../src/components/toolbar/catalog-state';
 import { isBrushArmed, isTriggerArmed } from '../../src/components/toolbar/level-tool-state';
+import { disarmTools } from '../../src/components/toolbar/tool-shortcuts';
 import {
 	armAddTool,
 	armAddType,
@@ -63,7 +71,7 @@ import {
 } from '../../src/components/toolbar/toolbar-actions';
 import { setViewPreset, viewState } from '../../src/components/toolbar/view-state';
 import { transformState } from '../../src/components/transform/transform-state';
-import { toggleLevelEditor } from '../../src/dev/harness-modes';
+import { applyHarnessMode, harnessModeState, toggleLevelEditor } from '../../src/dev/harness-modes';
 
 let sent: Array<{ type: string; payload: unknown }>;
 let stopCapture: Array<() => void> = [];
@@ -323,6 +331,85 @@ describe('armAddTool', () => {
 
 		expect(catalogState.armedTypeId).toBe('box');
 		expect(getDebugTool()).toBe('add');
+	});
+});
+
+describe('2D actor placement', () => {
+	beforeEach(() => {
+		setEntityCatalog([
+			{ id: 'box', label: 'Box', placeableIn2D: false },
+			{ id: 'runner', label: 'Runner', defaultProps: { speed: 2 } },
+			{ id: 'star', label: 'Star sprite', placeableIn2D: true },
+		]);
+		applyHarnessMode('level-2d');
+	});
+
+	afterEach(() => {
+		harnessModeState.id = null;
+	});
+
+	it('places a host actor once on the entity layer with its own level history', () => {
+		catalogState.lastTypeId = 'box';
+		expect(armAddType('box')).toBe(false);
+		expect(armAddTool()).toBe(true);
+		expect(levelState.activeLayer).toBe('entity');
+		const placement = getZylemBridge().channel.getState('level:sync')?.placement;
+		expect(placement).toEqual({ kind: 'catalog', typeId: 'runner', props: { speed: 2 } });
+		if (placement?.kind !== 'catalog') throw new Error('Expected an armed catalog actor');
+		expect(placement.props).not.toBe(catalogState.entities[1]?.defaultProps);
+		expect(sentOf('add:type:set').map((m) => m.payload)).toEqual([{ typeId: null }]);
+
+		const pose = { position: { x: 2, y: -1.5, z: 0 } };
+		applyLevelGesture({ ...placement, pose });
+		const saved = snapshotLevelDocument().document;
+		expect(saved.doodads).toEqual([]);
+		expect(saved.entities).toEqual([
+			{
+				id: expect.any(String),
+				name: 'runner-1',
+				typeId: 'catalog',
+				catalog: { typeId: 'runner' },
+				props: { speed: 2 },
+				pose,
+			},
+		]);
+		expect(levelState.selectedIds).toEqual([saved.entities[0].id]);
+		expect(levelState.placement).toBeNull();
+		expect(getDebugTool()).toBe('none');
+		expect(catalogState.armedTypeId).toBeNull();
+		expect(historyHead()).toBeNull();
+		expect(levelState.undoDepth).toBe(1);
+		expect(undoLevel()).toBe(true);
+		expect(levelState.document.entities).toEqual([]);
+		expect(redoLevel()).toBe(true);
+		expect(snapshotLevelDocument().document).toEqual(saved);
+		loadLevelDocument(saved);
+		expect(armAddTool()).toBe(true);
+		applyLevelGesture({ ...placement, pose });
+		expect(levelState.document.entities[1].name).toBe('runner-2');
+		expect(levelState.document.entities[1].id).not.toBe(saved.entities[0].id);
+	});
+
+	it('clears a sprite on Escape, mode changes or a catalog refresh that removes it', () => {
+		expect(armAddType('star')).toBe(true);
+		expect(levelState.placement).toEqual({ kind: 'catalog', typeId: 'star' });
+		expect(disarmTools()).toBe(true);
+		expect(levelState.placement).toBeNull();
+		expect(armAddTool()).toBe(true);
+		expect(levelState.placement).toEqual({ kind: 'catalog', typeId: 'star' });
+		applyHarnessMode('entity-editor');
+		expect(getDebugTool()).toBe('none');
+		expect(catalogState.armedTypeId).toBeNull();
+		applyHarnessMode('tile-editor');
+		expect(armAddType('star')).toBe(false);
+		expect(armAddTool()).toBe(false);
+		applyHarnessMode('level-2d');
+		expect(armAddType('star')).toBe(true);
+		applyCatalog({ entities: [{ id: 'box', label: 'Box', placeableIn2D: false }] });
+		expect(levelState.placement).toBeNull();
+		expect(getDebugTool()).toBe('none');
+		expect(armAddTool()).toBe(false);
+		expect(levelState.undoDepth).toBe(0);
 	});
 });
 

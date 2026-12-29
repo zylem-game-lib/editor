@@ -9,6 +9,7 @@
 import type { EntitySummaryPayload, EntityThumbnailPayload } from '@zylem/bridge';
 import {
 	removeEntityThumbnails,
+	retainEntityThumbnails,
 	setEntityThumbnails,
 } from '../components/entities/thumbnail-store';
 import { stageState } from '../components/stages/stage-state';
@@ -31,6 +32,9 @@ function toEntityInterface(payload: EntitySummaryPayload): BaseEntityInterface {
 	};
 	if (payload.bounds) {
 		entity.bounds = payload.bounds;
+	}
+	if (payload.levelPlacement) {
+		entity.levelPlacement = payload.levelPlacement;
 	}
 	if (payload.hud) {
 		entity.hud = true;
@@ -56,6 +60,15 @@ function updateEntityInPlace(
 	}
 	if (payload.bounds && !isSameBounds(target.bounds, payload.bounds)) {
 		target.bounds = payload.bounds;
+	}
+	// Pose updates may omit the association. A new snapshot replaces it in full.
+	const link = payload.levelPlacement;
+	if (
+		link &&
+		(link.id !== target.levelPlacement?.id ||
+			link.catalogTypeId !== target.levelPlacement?.catalogTypeId)
+	) {
+		target.levelPlacement = link;
 	}
 	const hud = payload.hud === true;
 	if ((target.hud === true) !== hud) target.hud = hud ? true : undefined;
@@ -97,7 +110,7 @@ export function replaceEntities(entities: EntitySummaryPayload[]): void {
  * Route thumbnails that arrived inline on an entity summary into the
  * side-channel store, so every consumer reads them from one place.
  */
-export function adoptInlineThumbnails(entities: EntitySummaryPayload[]): void {
+export function adoptInlineThumbnails(entities: EntitySummaryPayload[], replace = false): void {
 	const inline = entities
 		.filter((payload) => Boolean(payload.thumbnail))
 		.map((payload) => ({
@@ -105,6 +118,7 @@ export function adoptInlineThumbnails(entities: EntitySummaryPayload[]): void {
 			url: payload.thumbnail as string,
 			bounds: payload.bounds,
 		}));
+	if (replace) retainEntityThumbnails(new Set(inline.map((entry) => entry.uuid)));
 	if (inline.length > 0) setEntityThumbnails(inline);
 }
 

@@ -1,11 +1,12 @@
-import type { Component } from 'solid-js';
-import { Show } from 'solid-js';
+import { type Component, createSignal, type JSX, Show } from 'solid-js';
 import { EntityIcon } from './EntityIcon';
 
 export interface EntityThumbnailProps {
 	type: string;
 	name?: string | undefined;
 	thumbnail?: string | null | undefined;
+	/** Custom marker or catalog icon while no rendered thumbnail is available. */
+	fallback?: JSX.Element;
 	bounds?: { width: number; height: number; depth: number } | undefined;
 }
 
@@ -22,6 +23,7 @@ function formatDim(value: number): string {
  * Name caption overlays the bottom of the frame; rulers show on hover.
  */
 export const EntityThumbnail: Component<EntityThumbnailProps> = (props) => {
+	const [failedUrl, setFailedUrl] = createSignal<string>();
 	const widthLabel = () => formatDim(props.bounds?.width ?? 0);
 	const heightLabel = () => formatDim(props.bounds?.height ?? 0);
 	const depthLabel = () => formatDim(props.bounds?.depth ?? 0);
@@ -29,16 +31,18 @@ export const EntityThumbnail: Component<EntityThumbnailProps> = (props) => {
 	const caption = () => props.name ?? props.type;
 
 	return (
-		<div class="entity-thumbnail" title={props.name}>
+		<div class="entity-thumbnail">
 			<div class="entity-thumbnail-frame">
 				<Show
-					when={props.thumbnail}
-					fallback={<EntityIcon type={props.type} class="entity-icon" />}
+					when={props.thumbnail !== failedUrl() && props.thumbnail}
+					fallback={props.fallback ?? <EntityIcon type={props.type} class="entity-icon" />}
+					keyed
 				>
 					{(src) => (
 						<img
 							class="entity-thumbnail-image"
-							src={src()}
+							src={src}
+							onError={() => setFailedUrl(src)}
 							alt={props.name ?? props.type}
 							draggable={false}
 						/>

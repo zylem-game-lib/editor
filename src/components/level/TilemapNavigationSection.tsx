@@ -1,54 +1,23 @@
-import type { EntityPlacement, LevelSpawnKind } from '@zylem/bridge';
+import type { EntityPlacement } from '@zylem/bridge';
 import {
 	Badge,
 	Checkbox,
 	NumberField,
 	PropertyList,
 	Select,
-	SidebarItem,
 	TextField,
 } from '@zylem/ui/components';
-import { type Component, createMemo, createSignal, For, Show } from 'solid-js';
+import { type Component, createMemo, Show } from 'solid-js';
 import { PropertyRow } from '../common/PropertyRow';
 import {
 	captureLevelEdit,
 	commitLevelEdit,
 	levelStore,
 	patchLevelEntity,
-	selectLevelRow,
 	setShowTileCollision,
 } from './level-state';
-
-const ZONE_ACTION_OPTIONS = [
-	{ value: '', label: 'None' },
-	{ value: 'hurt', label: 'Hurt / Hazard' },
-	{ value: 'finish', label: 'Stage Finish' },
-	{ value: 'checkpoint', label: 'Checkpoint' },
-	{ value: 'preload', label: 'Preload' },
-];
-
-const SPAWN_KIND_OPTIONS: Array<{ value: LevelSpawnKind; label: string }> = [
-	{ value: 'player', label: 'Player' },
-	{ value: 'enemy', label: 'Enemy' },
-	{ value: 'item', label: 'Item' },
-];
-
-function entityCategory(entity: EntityPlacement): 'zone' | 'spawn' | 'catalog' {
-	if (entity.typeId === 'zone') return 'zone';
-	if (entity.typeId === 'spawn') return 'spawn';
-	return 'catalog';
-}
-
-function entitySummary(entity: EntityPlacement): string {
-	if (entity.typeId === 'zone') {
-		const action = String(entity.props.action ?? '');
-		return action ? `zone · ${action}` : 'trigger zone';
-	}
-	if (entity.typeId === 'spawn') {
-		return String(entity.props.spawnKind ?? 'spawn');
-	}
-	return entity.catalog?.typeId ?? entity.typeId;
-}
+import { PlacementGrid } from './PlacementGrid';
+import { SPAWN_KIND_OPTIONS, ZONE_ACTION_OPTIONS } from './placement-preview';
 
 /** Passability in the 2D Level Editor is determined by tile and custom collision. */
 export const TilemapPassabilitySection: Component = () => {
@@ -125,13 +94,18 @@ export const TilemapSelectedEntity: Component = () => {
 };
 
 export const TilemapObjectsSection: Component = () => {
-	const entities = () => levelStore.document.entities;
 	const selectedIds = createMemo(() => new Set(levelStore.selectedIds));
-	const grouped = createMemo(() => ({
-		zones: entities().filter((entity) => entityCategory(entity) === 'zone'),
-		spawns: entities().filter((entity) => entityCategory(entity) === 'spawn'),
-		actors: entities().filter((entity) => entityCategory(entity) === 'catalog'),
-	}));
+	const grouped = createMemo(() => {
+		const zones: EntityPlacement[] = [];
+		const spawns: EntityPlacement[] = [];
+		const actors: EntityPlacement[] = [];
+		for (const entity of levelStore.document.entities) {
+			if (entity.typeId === 'zone') zones.push(entity);
+			else if (entity.typeId === 'spawn') spawns.push(entity);
+			else actors.push(entity);
+		}
+		return { zones, spawns, actors };
+	});
 
 	return (
 		<div class="panel-content zylem-tilemap-panel">
@@ -156,28 +130,18 @@ const EntityGroupList: Component<{
 			when={props.entities.length > 0}
 			fallback={<p class="zylem-transform-empty">None in this stage.</p>}
 		>
-			<ul class="zylem-level-list">
-				<For each={props.entities}>
-					{(entity) => (
-						<li>
-							<SidebarItem
-								class="zylem-level-row"
-								active={props.selected.has(entity.id)}
-								onClick={(event) => selectLevelRow(entity.id, event.shiftKey)}
-							>
-								<span class="zylem-level-row__type">{entity.name || entity.id}</span>
-								<span class="zylem-level-row__role">{entitySummary(entity)}</span>
-							</SidebarItem>
-						</li>
-					)}
-				</For>
-			</ul>
+			<PlacementGrid entities={props.entities} selected={props.selected} />
 		</Show>
 	</section>
 );
 
 const TilemapEntityInspector: Component<{ entity: EntityPlacement }> = (props) => {
-	const [before, setBefore] = createSignal(captureLevelEdit());
+	// Update the card as the user types, but undo the entire field edit at once.
+	let before: ReturnType<typeof captureLevelEdit> | undefined;
+	const commitText = (label: string) => {
+		if (before) commitLevelEdit(before, label);
+		before = undefined;
+	};
 	const size = () => {
 		const raw = props.entity.props.size as { x?: number; y?: number; z?: number } | undefined;
 		return { x: raw?.x ?? 2, y: raw?.y ?? 2, z: raw?.z ?? 2 };
@@ -202,10 +166,10 @@ const TilemapEntityInspector: Component<{ entity: EntityPlacement }> = (props) =
 						aria-label="Entity name"
 						value={props.entity.name ?? ''}
 						onInput={(event) => {
-							setBefore(captureLevelEdit());
+							before ??= captureLevelEdit();
 							patchLevelEntity(props.entity.id, { name: event.currentTarget.value });
 						}}
-						onBlur={() => commitLevelEdit(before(), 'Rename entity')}
+						onBlur={() => commitText('Rename entity')}
 					/>
 				</PropertyRow>
 				<PropertyRow label="Position" valueClass="zylem-mono">
@@ -258,10 +222,10 @@ const TilemapEntityInspector: Component<{ entity: EntityPlacement }> = (props) =
 							aria-label="Spawn archetype"
 							value={String(props.entity.props.archetype ?? '')}
 							onInput={(event) => {
-								setBefore(captureLevelEdit());
+								before ??= captureLevelEdit();
 								patchLevelEntity(props.entity.id, { archetype: event.currentTarget.value });
 							}}
-							onBlur={() => commitLevelEdit(before(), 'Edit spawn archetype')}
+							onBlur={() => commitText('Edit spawn archetype')}
 						/>
 					</PropertyRow>
 				</Show>

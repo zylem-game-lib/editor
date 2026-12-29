@@ -134,7 +134,7 @@ describe('resolveSidePanelView', () => {
 		).toMatchObject({ id: 'navigation-tool', title: 'Test Path', isToolOverride: true });
 	});
 
-	it.each(['world-mesh', 'tile-editor'] as const)('shows placement tools in %s', (mode) => {
+	it.each(['world-mesh', 'level-2d'] as const)('shows placement tools in %s', (mode) => {
 		expect(
 			resolveSidePanelView(
 				baseContext({
@@ -154,6 +154,25 @@ describe('resolveSidePanelView', () => {
 				})
 			)
 		).toMatchObject({ id: 'level-placement', title: 'Place Trigger', isToolOverride: true });
+	});
+
+	it('keeps catalog placement guidance in the 2D Level Editor', () => {
+		const placement = { kind: 'catalog', typeId: 'runner' } as const;
+		expect(
+			resolveSidePanelView(baseContext({ mode: 'level-2d', tool: 'add', placement }))
+		).toMatchObject({
+			id: 'level-placement',
+			title: 'Place Actor or Sprite',
+			isToolOverride: true,
+		});
+		for (const mode of ['tile-editor', 'world-mesh'] as const) {
+			expect(resolveSidePanelView(baseContext({ mode, tool: 'add', placement })).id).toBe(mode);
+		}
+		expect(
+			resolveSidePanelView(
+				baseContext({ mode: 'tile-editor', tool: 'add', placement: { kind: 'spawn' } })
+			).id
+		).toBe('tile-editor');
 	});
 
 	it('opens the UV Brush for paint and keeps the Material Decorator for doodads', () => {

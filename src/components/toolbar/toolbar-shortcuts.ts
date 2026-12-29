@@ -27,12 +27,7 @@
  */
 
 import type { LevelElementMode } from '@zylem/bridge';
-import {
-	harnessModeState,
-	modeForLayer,
-	modeUnavailableReason,
-	toggleLevelEditor,
-} from '../../dev/harness-modes';
+import { harnessModeState, modeForLayer, toggleLevelEditor } from '../../dev/harness-modes';
 import { isEditableTarget } from '../history/history-shortcuts';
 import { isLevelEditorActive, levelState, turnLevelDrawShape } from '../level/level-state';
 import { canSave, requestSave, saveState } from '../save/save-state';
@@ -216,10 +211,7 @@ export function runToolbarAction(action: ToolbarAction): boolean {
 	if (isLevelShortcut(action) && !isLevelEditorActive()) return false;
 	const mode =
 		harnessModeState.id ??
-		(levelState.active
-			? modeForLayer(levelState.activeLayer, levelState.document)
-			: 'entity-editor');
-	if (modeUnavailableReason(mode, levelState.document)) return false;
+		(levelState.active ? modeForLayer(levelState.activeLayer) : 'entity-editor');
 	if (
 		isLevelShortcut(action) &&
 		mode !== 'world-mesh' &&
@@ -248,13 +240,12 @@ export function runToolbarAction(action: ToolbarAction): boolean {
 			return selectTransformTool(action);
 		case 'add':
 			if (mode === 'level-2d') {
-				armTilemapTool('collision-box');
+				if (levelState.document.tilemap && levelState.activeLayer === 'solid')
+					armTilemapTool('collision-box');
+				else armSpawnTool();
 				return true;
 			}
-			if (
-				mode === 'tile-editor' ||
-				(mode === 'world-mesh' && levelState.activeLayer === 'entity')
-			) {
+			if (mode === 'world-mesh' && levelState.activeLayer === 'entity') {
 				armSpawnTool();
 				return true;
 			}
@@ -264,7 +255,10 @@ export function runToolbarAction(action: ToolbarAction): boolean {
 			}
 			return (mode === 'entity-editor' || mode === 'material-decorator') && armAddTool();
 		case 'addPalette':
-			return (mode === 'entity-editor' || mode === 'material-decorator') && openAddPalette();
+			return (
+				(mode === 'entity-editor' || mode === 'material-decorator' || mode === 'level-2d') &&
+				openAddPalette()
+			);
 		case 'snap':
 			toggleSnap();
 			return true;
@@ -327,6 +321,9 @@ export function installToolbarShortcuts(options: ToolbarShortcutOptions = {}): (
 		if (!isSpace(event) || event.repeat) return;
 		if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
 		if (isEditableTarget(event) || isOverlayTarget(event)) return;
+		// Space activates a focused placement card without moving the camera.
+		const target = event.composedPath()[0];
+		if (target instanceof HTMLButtonElement && target.hasAttribute('data-placement-id')) return;
 		if (!isActive()) return;
 
 		event.preventDefault();

@@ -4,7 +4,6 @@
  */
 
 import type { GameToEditorMessages, StageSnapshotPayload } from '@zylem/bridge';
-import { clearEntityThumbnails } from '../components/entities/thumbnail-store';
 import { clearHistory } from '../components/history/history-store';
 import { resetNavigationState } from '../components/navigation/navigation-state';
 import { stageState } from '../components/stages/stage-state';
@@ -39,8 +38,7 @@ export function applyStageSnapshot(snapshot: StageSnapshotPayload): void {
 		stageState.variables = {};
 	}
 	replaceEntities(snapshot.entities);
-	clearEntityThumbnails();
-	adoptInlineThumbnails(snapshot.entities);
+	adoptInlineThumbnails(snapshot.entities, true);
 	// A new stage means every uuid in the history stack is dangling, so replaying
 	// an entry would either no-op or hit an unrelated entity.
 	clearHistory();

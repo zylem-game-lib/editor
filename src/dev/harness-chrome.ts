@@ -4,13 +4,7 @@
  * It sits outside `<zylem-editor>` and tells that element which mode to apply.
  */
 
-import { levelState } from '../components/level/level-state';
-import {
-	HARNESS_MODES,
-	type HarnessModeId,
-	modeDividerBefore,
-	modeUnavailableReason,
-} from './harness-modes';
+import { HARNESS_MODES, type HarnessModeId, modeDividerBefore } from './harness-modes';
 
 export interface HarnessGear {
 	/** Mark a mode selected. Does not apply it. */
@@ -80,10 +74,6 @@ const GEAR_STYLE = `
 }
 .harness-mode__item:hover {
 	background: rgba(255, 255, 255, 0.08);
-}
-.harness-mode__item:disabled {
-	cursor: not-allowed;
-	opacity: 0.5;
 }
 .harness-mode__group {
 	border-top: 1px solid rgba(255, 255, 255, 0.16);
@@ -193,13 +183,6 @@ export function mountHarnessGear(
 
 	gear.addEventListener('click', () => {
 		const open = menu.hidden;
-		if (open) {
-			for (const [id, item] of items) {
-				const reason = modeUnavailableReason(id, levelState.document);
-				item.disabled = !!reason;
-				item.title = reason ?? '';
-			}
-		}
 		menu.hidden = !open;
 		gear.setAttribute('aria-expanded', open ? 'true' : 'false');
 	});

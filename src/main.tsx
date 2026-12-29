@@ -5,6 +5,7 @@ import { printToConsole } from './components/console/console-state';
 import { EDITOR_SAVE_EVENT, type EditorSaveEventDetail } from './components/save/save-state';
 import { mountHarnessGear } from './dev/harness-chrome';
 import { bootstrapHarnessGame, createHarnessGameElement } from './dev/harness-game';
+import { selectAuthoringMode } from './dev/harness-modes';
 import {
 	EDITOR_MODE_EVENT,
 	type EditorModeEventDetail,
@@ -31,9 +32,9 @@ editor.setAttribute('launcher-mode', 'floating');
 editor.setAttribute('enable-save', '');
 editor.addEventListener(EDITOR_SAVE_EVENT, (event) => {
 	const { save } = (event as CustomEvent<EditorSaveEventDetail>).detail;
-	const { solids, doodads, entities, terrain } = save.level;
+	const { solids, doodads, entities, terrain, parallaxLayers } = save.level;
 	printToConsole(
-		`Saved ${save.stage.entities.length} stage entities; level: ${solids.length} solids, ${terrain?.length ?? 0} terrain planes, ${doodads.length} doodads, ${entities.length} entities`
+		`Saved ${save.stage.entities.length} stage entities; level: ${solids.length} solids, ${terrain?.length ?? 0} terrain planes, ${doodads.length} doodads, ${entities.length} entities, ${parallaxLayers?.length ?? 0} parallax layers`
 	);
 });
 editor.style.display = 'block';
@@ -58,7 +59,7 @@ const buildTitle = Object.entries(ZYLEM_PACKAGE_VERSIONS)
 
 const gear = mountHarnessGear(root, {
 	initial: 'entity-editor',
-	apply: (mode) => editor.setMode(mode),
+	apply: (mode) => (mode === 'game-preview' ? editor.setMode(mode) : selectAuthoringMode(mode)),
 	build: buildLabel ? { label: buildLabel, title: buildTitle || undefined } : undefined,
 });
 // A pick in the scene changes the mode too, and the gear shows whichever is on.

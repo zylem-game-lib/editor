@@ -610,6 +610,97 @@ export const addPaletteCSS = `
 	border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.parallax-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+	align-items: center;
+	gap: 2px;
+}
+
+.parallax-row .parallax-item {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 5px;
+}
+
+.parallax-item > span:last-child {
+	min-width: 0;
+	text-align: left;
+}
+
+.parallax-item strong, .parallax-item small {
+	display: block;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.parallax-item small {
+	font-size: 10px;
+	opacity: 0.75;
+	font-variant-numeric: tabular-nums;
+}
+
+.parallax-thumb {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 30px;
+	border-radius: 3px;
+	overflow: hidden;
+	background: rgba(0, 0, 0, 0.25);
+}
+
+.parallax-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.parallax-row .zylem-button[data-size="icon"] {
+	width: 23px;
+	min-width: 0;
+	height: 26px;
+	padding: 0;
+}
+
+.parallax-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.parallax-axis, .parallax-source {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.parallax-source {
+	padding: 9px;
+	border: 1px solid rgba(150, 210, 255, 0.25);
+	background: rgba(6, 14, 26, 0.4);
+	border-radius: 6px;
+}
+
+.parallax-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+}
+
+.parallax-hint {
+	margin: 3px 0;
+	font-family: var(--zylem-font-family, sans-serif);
+	font-size: 12px;
+	line-height: 1.45;
+	opacity: 0.78;
+}
+
 .zylem-tilemap-vertices {
 	display: flex;
 	flex-direction: column;

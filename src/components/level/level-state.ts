@@ -18,6 +18,7 @@ import {
 	type BrushSurface,
 	builtinTextureKey,
 	copySurface,
+	createTerrainPlane,
 	DEFAULT_DRAW_SHAPE,
 	DEFAULT_TERRAIN_BRUSH,
 	DEFAULT_TERRAIN_CELLS,
@@ -31,6 +32,7 @@ import {
 	type LevelGesture,
 	type LevelLayerId,
 	type LevelNavigation,
+	type LevelParallaxLayer,
 	type LevelPlacementArm,
 	type LevelSelectPayload,
 	type LevelTexture,
@@ -99,6 +101,8 @@ export const DEFAULT_SUBDIVIDE_TILE = 4;
 export interface LevelState {
 	/** Level mode: the level tools are on, and undo, shortcuts, and panels follow the document. */
 	active: boolean;
+	/** Editing plane chosen by the mode, remembered for the Build shortcut. */
+	authoringDimension: '2d' | '3d';
 	/** The document stays in the game while level mode is off. See {@link setLevelShown}. */
 	shown: boolean;
 	/** Outside level mode, the game plays the document instead of previewing it. */
@@ -127,6 +131,8 @@ export interface LevelState {
 	terrainBrush: TerrainBrushSettings;
 	/** Active 2D tile brush (layer, GID, and orthogonal flip flags). */
 	tileBrush: TileBrushSettings;
+	/** Background selection is separate from both the tile brush and scene picking. */
+	selectedParallaxId: string | null;
 	/** Show edit-time 2D tilemap collision & passability overlay. */
 	showTileCollision: boolean;
 	undoDepth: number;
@@ -142,6 +148,7 @@ export interface LevelSnapshot {
 interface LevelHistoryEntry {
 	label: string;
 	document: LevelDocument;
+	selectedParallaxId: string | null;
 	elementMode: LevelElementMode;
 	selectedIds: string[];
 	selectedElements: LevelElementRef[];
@@ -155,6 +162,7 @@ const INITIAL_TERRAIN_BRUSH = {
 
 export const levelState = proxy<LevelState>({
 	active: false,
+	authoringDimension: '3d',
 	shown: false,
 	playing: false,
 	document: createLevelDocument(),
@@ -171,6 +179,7 @@ export const levelState = proxy<LevelState>({
 	paintSurface: null,
 	terrainBrush: { ...INITIAL_TERRAIN_BRUSH },
 	tileBrush: { ...DEFAULT_TILE_BRUSH },
+	selectedParallaxId: null,
 	showTileCollision: true,
 	undoDepth: 0,
 	redoDepth: 0,
@@ -216,6 +225,7 @@ function currentEntry(label: string): LevelHistoryEntry {
 	return {
 		label,
 		document: cloneLevelDocument(levelState.document),
+		selectedParallaxId: levelState.selectedParallaxId,
 		elementMode: levelState.elementMode,
 		selectedIds: [...levelState.selectedIds],
 		selectedElements: cloneElements(levelState.selectedElements),
@@ -225,6 +235,7 @@ function currentEntry(label: string): LevelHistoryEntry {
 /** The element mode comes back too, so restored elements are read in the mode that picked them. */
 function restoreEntry(entry: LevelHistoryEntry): void {
 	levelState.document = entry.document;
+	levelState.selectedParallaxId = entry.selectedParallaxId;
 	levelState.elementMode = entry.elementMode;
 	levelState.selectedIds = entry.selectedIds;
 	levelState.selectedElements = entry.selectedElements;
@@ -328,6 +339,7 @@ function closeLevelPreview(): void {
 function isEmptyLevel(document: LevelDocument): boolean {
 	return (
 		!('tilemap' in document && document.tilemap) &&
+		!document.parallaxLayers?.length &&
 		document.solids.length === 0 &&
 		!document.terrain?.length &&
 		document.doodads.length === 0 &&
@@ -372,6 +384,7 @@ export function syncLevelDocument(): void {
 		elementMode: levelState.elementMode,
 		elements: cloneElements(levelState.selectedElements),
 		activeLayer: levelState.activeLayer,
+		...(tools && { authoringDimension: levelState.authoringDimension }),
 		placement: levelState.placement ? clonePlacement(levelState.placement) : null,
 		drawShape: { ...levelState.drawShape },
 		paintSurface: tools ? levelPaintSurface() : null,
@@ -597,6 +610,7 @@ const GESTURE_LABELS: Record<
 	'face-extrude': 'Extrude face',
 	shear: 'Shear face',
 	doodad: 'Place doodad',
+	catalog: 'Place catalog actor',
 	spawn: 'Place spawn',
 	trigger: 'Place trigger',
 	delete: 'Delete',
@@ -668,6 +682,22 @@ function nextDocumentId(): string {
 	let id = createLevelId();
 	while (layerOf(levelState.document, id)) id = createLevelId();
 	return id;
+}
+
+/** Start a world without replacing a tilemap, placements, or the existing undo history. */
+export function ensureWorldMesh(): boolean {
+	const { document } = levelState;
+	if (document.solids.length || document.terrain?.length) return false;
+	const plane = createTerrainPlane(nextDocumentId(), { x: 0, y: 0, z: 0 });
+	commitEdit(
+		'Create world mesh',
+		{
+			document: { ...document, terrain: [plane] },
+			selectIds: [plane.id],
+		},
+		'object'
+	);
+	return true;
 }
 
 /** A rejected gesture syncs the document back to restore the preview. */
@@ -903,9 +933,9 @@ export function loadLevelDocument(document: LevelDocument): void {
 /** Standalone editors follow the stage. A file opened by a host owns its working copy. */
 export function receiveLevelSource(source: GameToEditorMessages['level:source']): void {
 	if (stageSource?.stageId === source.stageId && stageSource.document === source.document) return;
-	const hadLevel = !!stageSource?.document;
+	const initialSource = !stageSource;
 	stageSource = source;
-	if (hasProjectDocument || (!source.document && !hadLevel)) return;
+	if (hasProjectDocument || (initialSource && !source.document)) return;
 	mirrored = false;
 	replaceLevelDocument(source.document ?? createLevelDocument());
 	// The game has already mounted its document. Only send an edit overlay when it is in use.
@@ -914,7 +944,12 @@ export function receiveLevelSource(source: GameToEditorMessages['level:source'])
 
 function replaceLevelDocument(document: LevelDocument): void {
 	lastPreviewDocument = null;
+	if (!levelState.active) {
+		levelState.authoringDimension =
+			document.tilemap || document.parallaxLayers?.length ? '2d' : '3d';
+	}
 	levelState.document = cloneLevelDocument(document);
+	levelState.selectedParallaxId = document.parallaxLayers?.[0]?.id ?? null;
 	levelState.selectedIds = [];
 	levelState.selectedElements = [];
 	normalizeTileBrush(levelState.document);
@@ -948,6 +983,7 @@ export function resetLevelEditor(): void {
 	stageSource = null;
 	hasProjectDocument = false;
 	levelState.active = false;
+	levelState.authoringDimension = '3d';
 	levelState.shown = false;
 	levelState.playing = false;
 	mirrored = false;
@@ -965,6 +1001,7 @@ export function resetLevelEditor(): void {
 	levelState.paintSurface = null;
 	levelState.terrainBrush = { ...INITIAL_TERRAIN_BRUSH };
 	levelState.tileBrush = { ...DEFAULT_TILE_BRUSH };
+	levelState.selectedParallaxId = null;
 	levelState.showTileCollision = true;
 	undoStack.length = 0;
 	redoStack.length = 0;
@@ -1040,6 +1077,114 @@ export function setAtlasCollisionEntry(
 		selectIds: [...levelState.selectedIds],
 		selectElements: cloneElements(levelState.selectedElements),
 	});
+	return true;
+}
+
+/** Keep background changes on the level's existing undo stack, without affecting scene selection. */
+function commitParallax(
+	label: string,
+	layers: LevelParallaxLayer[],
+	selectedId = levelState.selectedParallaxId
+): void {
+	const document = { ...levelState.document };
+	if (layers.length) document.parallaxLayers = layers;
+	else delete document.parallaxLayers;
+	commitEdit(label, {
+		document,
+		selectIds: [...levelState.selectedIds],
+		selectElements: cloneElements(levelState.selectedElements),
+	});
+	levelState.selectedParallaxId = selectedId;
+}
+
+export function addParallaxLayer(
+	image: string,
+	name: string,
+	width: number,
+	height: number
+): string | null {
+	if (!image.trim() || ![width, height].every((value) => Number.isFinite(value) && value > 0))
+		return null;
+	const { tilemap, parallaxLayers = [] } = levelState.document;
+	const scale = tilemap?.pixelsPerUnit ?? 32;
+	let id: string;
+	do {
+		id = `parallax-${createLevelId()}`;
+	} while (parallaxLayers.some((layer) => layer.id === id));
+	const layer: LevelParallaxLayer = {
+		id,
+		name: name.trim() || `Background ${parallaxLayers.length + 1}`,
+		image,
+		x: 0,
+		y: 0,
+		tileWidth: width / scale,
+		tileHeight: height / scale,
+		factorX: 0.5,
+		factorY: 1,
+		repeatX: 'repeat',
+		repeatY: 'none',
+		opacity: 1,
+		visible: true,
+	};
+	commitParallax('Add parallax layer', [...parallaxLayers, layer], id);
+	return id;
+}
+
+export function updateParallaxLayer(
+	id: string,
+	patch: Partial<Omit<LevelParallaxLayer, 'id'>>,
+	label = 'Edit parallax layer'
+): boolean {
+	const layers = levelState.document.parallaxLayers ?? [];
+	const layer = layers.find((entry) => entry.id === id);
+	if (!layer) return false;
+	const next = { ...layer, ...patch, name: (patch.name ?? layer.name).trim() };
+	if (
+		!next.name ||
+		!next.image.trim() ||
+		next.tileWidth <= 0 ||
+		next.tileHeight <= 0 ||
+		![
+			next.x,
+			next.y,
+			next.tileWidth,
+			next.tileHeight,
+			next.factorX,
+			next.factorY,
+			next.opacity,
+		].every(Number.isFinite)
+	)
+		return false;
+	next.opacity = Math.max(0, Math.min(1, next.opacity));
+	if ((Object.keys(patch) as (keyof typeof patch)[]).every((key) => layer[key] === next[key]))
+		return false;
+	commitParallax(
+		label,
+		layers.map((entry) => (entry.id === id ? next : entry))
+	);
+	return true;
+}
+
+export function moveParallaxLayer(id: string, direction: -1 | 1): boolean {
+	const layers = [...(levelState.document.parallaxLayers ?? [])];
+	const from = layers.findIndex((entry) => entry.id === id);
+	const to = from + direction;
+	if (from < 0 || to < 0 || to >= layers.length) return false;
+	[layers[from], layers[to]] = [layers[to], layers[from]];
+	commitParallax('Reorder parallax layers', layers);
+	return true;
+}
+
+export function removeParallaxLayer(id: string): boolean {
+	const layers = [...(levelState.document.parallaxLayers ?? [])];
+	const index = layers.findIndex((entry) => entry.id === id);
+	if (index < 0) return false;
+	layers.splice(index, 1);
+	const selected =
+		levelState.selectedParallaxId === id
+			? ((layers[index] ?? layers[index - 1])?.id ?? null)
+			: levelState.selectedParallaxId;
+	commitParallax('Remove parallax layer', layers, selected);
 	return true;
 }
 

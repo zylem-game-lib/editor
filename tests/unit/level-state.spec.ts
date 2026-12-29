@@ -12,6 +12,7 @@ import {
 	addLevelTextureEntry,
 	applyLevelSelect,
 	clearLevelSelection,
+	ensureWorldMesh,
 	levelHasTexture,
 	levelState,
 	loadLevelDocument,
@@ -85,6 +86,25 @@ afterEach(() => {
 });
 
 describe('the level supplied by a running stage', () => {
+	it('keeps a new mesh on the same stage and clears it on a different empty stage', () => {
+		resetLevelEditor();
+		receiveLevelSource({ stageId: 'first', document: null });
+		setLevelEditorActive(true);
+		ensureWorldMesh();
+		receiveLevelSource({ stageId: 'first', document: null });
+		expect(levelState.document.terrain).toHaveLength(1);
+		receiveLevelSource({ stageId: 'second', document: null });
+		expect(lastSync().document.terrain).toBeUndefined();
+		expect(levelState.undoDepth).toBe(0);
+	});
+
+	it('leaves a world made from solid brushes unchanged', () => {
+		const before = snapshotLevelDocument();
+		ensureWorldMesh();
+		expect(snapshotLevelDocument()).toEqual(before);
+		expect(levelState.undoDepth).toBe(0);
+	});
+
 	it('opens the stage document, keeps edits on backfill and follows the next course', () => {
 		resetLevelEditor();
 		const harbor = {

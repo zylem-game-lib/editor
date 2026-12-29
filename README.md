@@ -41,33 +41,85 @@ transform exports in `src/index.ts`.
 The **common toolbar** floats over the scene. Drag its grip to move it. Save,
 Load, Debug, Select, Camera, and Panel appear above the mode buttons. The editor
 opens in **Entity Inspector** with the gameplay camera. Expand **Stage Details**
-to inspect the stage configuration or export the stage.
+to inspect the stage configuration or export the stage. The Console and Bridge
+dock at the bottom only appears while Debug is on.
 
-Both the **2D** and **3D** groups stay visible. Loading a level with a tilemap
-enables the 2D modes. Levels without a tilemap, including blank levels, enable
-the 3D modes. Press **B** to switch between Entity Inspector and level editing.
+Both the **2D** and **3D** modes are available on every stage. A level can
+contain a tilemap and world geometry together. Press **B** to switch between
+Entity Inspector and the last level mode.
 
 | Group | Mode | Color | Tools |
 | --- | --- | --- | --- |
 | Shared | Entity Inspector | Purple | Add, inspect, transform or delete objects, Play/Pause, Stage Details |
 | Shared | HUD | Red | Inspect screen elements and open Creator's HUD editor when available |
-| 2D | 2D Level Editor | Blue | Draw collision boxes and convex polygons, edit vertices and atlas rules, inspect passability |
-| 2D | 2D Tile Editor | Brown | Paint, erase, sample and fill tiles, manage layers, place spawns and triggers |
+| 2D | 2D Level Editor | Blue | Edit collision and passability, place spawns, triggers and catalog actors |
+| 2D | 2D Tile Editor | Brown | Paint, erase, sample and fill tiles, manage tile layers and scrolling backgrounds |
 | 3D | World Mesh Editor | White | Build meshes, sculpt terrain, place markers and edit navigation |
 | 3D | Material Decorator | Gold | Place doodads, paint textures and edit UVs |
 
 The **options toolbar** scrolls horizontally in the top dock. Grid controls and
 transforms precede the mode's tools. Undo and Redo follow them. Disabled tools
-such as parallax, camera placement and Stamp Maker are reserved for future work.
+such as camera placement and Stamp Maker are reserved for future work.
 
-Both 2D modes share an orthographic front view. In **2D Tile Editor**, click
+Choose **World Mesh Editor** on a stage with no solids or terrain to create
+a flat, editable 16 × 16 terrain plane centered at the origin. From the game
+camera, the editor opens an isometric view and outlines the new plane.
+Creation is one undoable edit. Save to keep it with the level. Existing
+geometry is reused.
+
+Both 2D modes share an orthographic front view. They open without a tilemap.
+Drawing collision shapes requires a tilemap and painting requires a tileset.
+In **2D Level Editor**, click
 **Add spawn point** or **Add box trigger**, then click anywhere in the XY plane.
 Placement uses the current snapping setting and keeps Z at zero. Edit the
 selected marker's kind or the trigger's dimensions in the side panel. Spawn
-markers describe where a game can spawn an object. Creating new catalog actors
-from this mode is disabled.
+markers describe where a game can spawn an object.
+
+Use **Shift+A** to search the actor and sprite catalog. Choose a type and
+click to place it once. The button face reuses your last choice. Press
+**Escape** to cancel. Games supply the factories and artwork for their actors
+through the entity registry. Set `placeableIn2D: false` on a registration to
+hide it from this picker. Rect is the only built-in offered here. The standalone
+harness registers a Star sprite for testing.
+
+Press **A** to draw a box on the collision layer of a tilemap. On the object
+layer or without a tilemap, **A** places a spawn point.
 
 Save uses the host's existing save handler. Load is visible and disabled.
+
+### Parallax layers
+
+Open **2D Tile Editor → Parallax Layers → Add layer**. Upload an image to
+embed it at its original resolution, or enter a project path or URL served
+by the game. An external server must allow cross-origin image loading.
+Backgrounds also work on levels without a tilemap.
+
+The first row is farthest away. Add more layers and use the arrows to move
+them behind or in front of one another. All backgrounds stay behind the map
+and actors. Select a row to change its image, name, opacity, size, offset,
+scroll factors and repeat modes. Replacing an image keeps the layer's bounds.
+
+Pan the front view to preview scrolling. The horizontal and vertical parallax
+buttons focus the corresponding scroll fields. A factor of 0 keeps the image
+fixed on that screen axis. A factor of 1 moves it with the world. Try 0.2 for
+distant hills and 0.7 for nearby trees. Each axis can repeat, mirror or draw
+once. Offsets position the top left in world units, with positive Y up. The
+initial size uses the map's pixels per unit or 32 without a map.
+
+Layer changes support undo and redo. Save includes the backgrounds in
+`LevelDocument.parallaxLayers`. Use a Fixed2D camera to see them in gameplay.
+
+### Placement previews
+
+The **2D Level Editor** and **World Mesh Editor** show preview cards for
+trigger zones, spawn points and stage actors. Select a card with a click,
+Enter or Space to edit it without moving the camera. Shift-click to add or
+remove a placement from the selection.
+
+Green rectangles and boxes show trigger proportions. Pink diamonds identify
+spawn points. Hover over a trigger or an actor with known bounds for its
+dimensions. Actors show their catalog icon or a generic silhouette until a
+live thumbnail is available. Previews stay out of saved levels.
 
 ### Show grid
 

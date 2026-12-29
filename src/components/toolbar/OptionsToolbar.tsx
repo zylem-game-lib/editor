@@ -27,7 +27,6 @@ import Stamp from 'lucide-solid/icons/stamp';
 import Tags from 'lucide-solid/icons/tags';
 import FlipVertical2 from 'lucide-solid/icons/triangles-centerline-dashed-horizontal';
 import FlipHorizontal2 from 'lucide-solid/icons/triangles-centerline-dashed-vertical';
-import UserPlus from 'lucide-solid/icons/user-plus';
 import { type Component, For, Show } from 'solid-js';
 import {
 	currentToolbarMode,
@@ -42,6 +41,7 @@ import {
 	toggleShowTileCollision,
 	toggleTileBrushFlip,
 } from '../level/level-state';
+import { openParallaxPanel } from '../level/parallax-panel';
 import {
 	armNavigationTool,
 	bakeNavigation,
@@ -177,6 +177,20 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return <AddSpawnButton />;
 		case 'add-trigger':
 			return <TriggerMenu />;
+		case 'place-actor':
+			return <AddButton label="Place catalog actor or sprite" />;
+		case 'parallax-x':
+			return (
+				<ToolbarButton label="Horizontal parallax" onClick={() => openParallaxPanel('x')}>
+					<MoveHorizontal class="zylem-icon" />
+				</ToolbarButton>
+			);
+		case 'parallax-y':
+			return (
+				<ToolbarButton label="Vertical parallax" onClick={() => openParallaxPanel('y')}>
+					<MoveVertical class="zylem-icon" />
+				</ToolbarButton>
+			);
 		case 'delete':
 			return <DeleteButton />;
 		case 'snap':
@@ -189,6 +203,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Draw collision box"
+					disabled={!levelStore.document.tilemap}
 					selected={debugStore.tool === 'collision-box'}
 					onClick={() => toggleTilemapTool('collision-box')}
 				>
@@ -199,6 +214,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Draw collision polygon"
+					disabled={!levelStore.document.tilemap}
 					selected={debugStore.tool === 'collision-polygon'}
 					onClick={() => toggleTilemapTool('collision-polygon')}
 				>
@@ -209,6 +225,7 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Edit collision vertices"
+					disabled={!levelStore.document.tilemap}
 					selected={debugStore.tool === 'collision-vertex'}
 					onClick={() => toggleTilemapTool('collision-vertex')}
 				>
@@ -219,7 +236,8 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 			return (
 				<ToolbarButton
 					label="Toggle collision overlay"
-					selected={levelStore.showTileCollision}
+					disabled={!levelStore.document.tilemap}
+					selected={!!levelStore.document.tilemap && levelStore.showTileCollision}
 					onClick={toggleShowTileCollision}
 				>
 					<Eye class="zylem-icon" />
@@ -314,12 +332,9 @@ const OptionButton: Component<{ action: HarnessContextAction }> = (props) => {
 };
 
 const PLANNED_TOOL_ICONS = {
-	'parallax-x': MoveHorizontal,
-	'parallax-y': MoveVertical,
 	'navigation-2d': Route,
 	'place-camera': Camera,
 	'stamp-maker': Stamp,
-	'place-actor': UserPlus,
 	'material-editor': Palette,
 	decal: Image,
 	splat: SprayCan,
