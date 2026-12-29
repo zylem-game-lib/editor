@@ -7,7 +7,7 @@ settings:
 overrides:
   '@types/three': 0.188.0
   three: 0.188.0
-  '@zylem/bridge': ^0.10.6
+  '@zylem/bridge': ^0.10.7
 
 importers:
 
@@ -20,8 +20,8 @@ importers:
         specifier: ^0.14.0
         version: 0.14.10(solid-js@1.9.15)
       '@zylem/bridge':
-        specifier: ^0.10.6
-        version: 0.10.6
+        specifier: ^0.10.7
+        version: 0.10.7
       '@zylem/ui':
         specifier: ^0.9.15
         version: 0.9.15(solid-js@1.9.15)
@@ -48,8 +48,8 @@ importers:
         specifier: ^0.9.10
         version: 0.9.10(three@0.188.0)
       '@zylem/game-lib':
-        specifier: ^0.12.17
-        version: 0.12.17(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)
+        specifier: ^0.12.18
+        version: 0.12.18(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -1549,11 +1549,11 @@ packages:
     peerDependencies:
       three: 0.188.0
 
-  '@zylem/bridge@0.10.6':
-    resolution: {integrity: sha512-iDrFU9859RBFgBoKb07WIaFBStcRUxrhRcLiW7pI2L6IyWIQfueyzlls+qvIattMukNllB4K6ffb79WVCvwAGw==}
+  '@zylem/bridge@0.10.7':
+    resolution: {integrity: sha512-EjDqkN8v645W7dKAbjupOCx51aqIkZ/wc3LD8FazDhU7jLZ22EHDtPycGiry5+LYZuwPLpl17Pey/EfCv5ygwA==}
 
-  '@zylem/game-lib@0.12.17':
-    resolution: {integrity: sha512-MLC89lZYSHpFPAfwCPy2+zYkKMNk7Fecvc90i1nNluGSGwBmPlKK8+ws6qYSg7BOocqKgscgkqooB5ZQSP4wlg==}
+  '@zylem/game-lib@0.12.18':
+    resolution: {integrity: sha512-YeqeW8WIv/iZ8oOS0KbGzNvWfQGJvgEF4k/iPXZP/ZLxVU6/3JxgzTf6UXlQHA2I7WolwNtD8WmjZR0IABhpNw==}
     peerDependencies:
       howler: ^2.2.4
       nanoid: ^5.1.5
@@ -3427,9 +3427,9 @@ snapshots:
       - '@types/react'
       - react
 
-  '@zylem/bridge@0.10.6': {}
+  '@zylem/bridge@0.10.7': {}
 
-  '@zylem/game-lib@0.12.17(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)':
+  '@zylem/game-lib@0.12.18(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)':
     dependencies:
       '@dgreenheck/three-pinata': 2.0.1(three@0.188.0)
       '@pmndrs/sky': 0.6.0(three@0.188.0)
@@ -3438,7 +3438,7 @@ snapshots:
       '@types/howler': 2.2.13
       '@webgpu/types': 0.1.74
       '@zylem/behaviors': 0.9.12(three@0.188.0)
-      '@zylem/bridge': 0.10.6
+      '@zylem/bridge': 0.10.7
       comlink: 4.4.2
       howler: 2.2.4
       idb-keyval: 6.3.0
