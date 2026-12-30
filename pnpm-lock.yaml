@@ -23,8 +23,8 @@ importers:
         specifier: ^0.10.7
         version: 0.10.7
       '@zylem/ui':
-        specifier: ^0.9.16
-        version: 0.9.16(solid-js@1.9.15)
+        specifier: ^0.9.17
+        version: 0.9.17(solid-js@1.9.15)
       lucide-solid:
         specifier: ^1.48.0
         version: 1.48.0(solid-js@1.9.15)
@@ -48,8 +48,8 @@ importers:
         specifier: ^0.9.10
         version: 0.9.10(three@0.188.0)
       '@zylem/game-lib':
-        specifier: ^0.12.18
-        version: 0.12.18(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)
+        specifier: ^0.12.19
+        version: 0.12.19(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -1552,8 +1552,8 @@ packages:
   '@zylem/bridge@0.10.7':
     resolution: {integrity: sha512-EjDqkN8v645W7dKAbjupOCx51aqIkZ/wc3LD8FazDhU7jLZ22EHDtPycGiry5+LYZuwPLpl17Pey/EfCv5ygwA==}
 
-  '@zylem/game-lib@0.12.18':
-    resolution: {integrity: sha512-YeqeW8WIv/iZ8oOS0KbGzNvWfQGJvgEF4k/iPXZP/ZLxVU6/3JxgzTf6UXlQHA2I7WolwNtD8WmjZR0IABhpNw==}
+  '@zylem/game-lib@0.12.19':
+    resolution: {integrity: sha512-2vH53RxB7BndGVXWznFC0IILV6wiXOvnxZ0qy4f0bscFmxoz1bI75VDelB8DSBCTi6NhoTieZKEu7I5g/zlWwA==}
     peerDependencies:
       howler: ^2.2.4
       nanoid: ^5.1.5
@@ -1564,8 +1564,8 @@ packages:
     resolution: {integrity: sha512-FpuBYDfomF+wD8e7kVdPeVkKcjUFxz071W5w4m26qybSFVMVG1Fue0ILVjgAVskJCZvcNuoTNLFT4jJV5MDKPg==}
     engines: {node: '>=20.10.0'}
 
-  '@zylem/ui@0.9.16':
-    resolution: {integrity: sha512-uQiLfRqAywKvZ0ome1+mzmSo2NeshBBrJoWGhSqnncYHwL3fJaJ3nOaPtS40BQfeIehqxpl0qrZHCkG5Q1y88Q==}
+  '@zylem/ui@0.9.17':
+    resolution: {integrity: sha512-70/PKAocUL8zAfezpO4IHg4OzjpTqor6W4z0tPIUyHpMm8+hph8fgKFUCOahdSEbtZJk430oC/OHRL0An/QUuA==}
     engines: {node: '>=22.12.0', pnpm: '>=10.32.1'}
     peerDependencies:
       solid-js: ^1.9.9
@@ -3429,7 +3429,7 @@ snapshots:
 
   '@zylem/bridge@0.10.7': {}
 
-  '@zylem/game-lib@0.12.18(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)':
+  '@zylem/game-lib@0.12.19(@types/three@0.188.0)(howler@2.2.4)(nanoid@5.1.16)(playcanvas@2.23.3)(three@0.188.0)(valtio@2.3.2)':
     dependencies:
       '@dgreenheck/three-pinata': 2.0.1(three@0.188.0)
       '@pmndrs/sky': 0.6.0(three@0.188.0)
@@ -3463,7 +3463,7 @@ snapshots:
 
   '@zylem/runtime@0.9.4': {}
 
-  '@zylem/ui@0.9.16(solid-js@1.9.15)':
+  '@zylem/ui@0.9.17(solid-js@1.9.15)':
     dependencies:
       '@kobalte/core': 0.13.13(solid-js@1.9.15)
       '@vanilla-extract/css': 1.21.3
