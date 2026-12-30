@@ -23,8 +23,8 @@ importers:
         specifier: ^0.10.7
         version: 0.10.7
       '@zylem/ui':
-        specifier: ^0.9.17
-        version: 0.9.17(solid-js@1.9.15)
+        specifier: ^0.9.19
+        version: 0.9.19(solid-js@1.9.15)
       lucide-solid:
         specifier: ^1.48.0
         version: 1.48.0(solid-js@1.9.15)
@@ -1564,8 +1564,8 @@ packages:
     resolution: {integrity: sha512-FpuBYDfomF+wD8e7kVdPeVkKcjUFxz071W5w4m26qybSFVMVG1Fue0ILVjgAVskJCZvcNuoTNLFT4jJV5MDKPg==}
     engines: {node: '>=20.10.0'}
 
-  '@zylem/ui@0.9.17':
-    resolution: {integrity: sha512-70/PKAocUL8zAfezpO4IHg4OzjpTqor6W4z0tPIUyHpMm8+hph8fgKFUCOahdSEbtZJk430oC/OHRL0An/QUuA==}
+  '@zylem/ui@0.9.19':
+    resolution: {integrity: sha512-9x+J6URYOZTXGbuuH4m/ewGNi3ERZQj5/8L9WaoEOJiN/9laGAQFOEiufsH2HxaEc1GjJzXThmxVq2Vkbx4iGQ==}
     engines: {node: '>=22.12.0', pnpm: '>=10.32.1'}
     peerDependencies:
       solid-js: ^1.9.9
@@ -3463,7 +3463,7 @@ snapshots:
 
   '@zylem/runtime@0.9.4': {}
 
-  '@zylem/ui@0.9.17(solid-js@1.9.15)':
+  '@zylem/ui@0.9.19(solid-js@1.9.15)':
     dependencies:
       '@kobalte/core': 0.13.13(solid-js@1.9.15)
       '@vanilla-extract/css': 1.21.3
